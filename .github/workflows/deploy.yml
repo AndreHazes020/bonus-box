@@ -1,13 +1,72 @@
 name: Bouwen en publiceren
 
+# Bij elke wijziging op main, en elke ochtend om de laatste prijzen op te halen.
 on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '20 4 * * *'
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: publiceren
+  cancel-in-progress: false
 
 jobs:
-  placeholder:
+  publiceren:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - run: echo "De echte workflow volgt zodra de app klaar is."
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Lukt het ophalen niet, of ziet de prijslijst er niet goed uit, dan blijven de vorige prijzen staan.
+      - name: Laatste prijzen ophalen
+        id: prijzen
+        if: github.event_name != 'push'
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: npm run prices
+
+      - name: Vorige prijzen terugzetten
+        if: steps.prijzen.outcome == 'failure'
+        run: git checkout -- src/data/prices.json
+
+      - run: npm test
+
+      - name: Nieuwe prijzen bewaren
+        if: steps.prijzen.outcome == 'success'
+        run: |
+          if git diff --quiet -- src/data/prices.json; then
+            echo "De prijzen zijn niet veranderd."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Prijzen bijgewerkt" -- src/data/prices.json
+            git push origin HEAD:main
+          fi
+
+      - run: npm run build
+
+      - name: Publiceren op GitHub Pages
+        working-directory: dist
+        env:
+          REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+        run: |
+          touch .nojekyll
+          git init --quiet --initial-branch gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all
+          git commit --quiet -m "Site van $(date -u +%F)"
+          git push --force --quiet "$REMOTE" gh-pages

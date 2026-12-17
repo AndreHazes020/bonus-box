@@ -1,9 +1,9 @@
 {
-  "name": "bonus-box",
+  "name": "prakkie-voor-een-prikkie",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Bonus Box: biologisch en betaalbaar eten. Stelt een weekbox samen en zoekt de goedkoopste supermarkt.",
+  "description": "Prakkie voor een Prikkie: een week gezond avondeten voor weinig geld. Stelt een weekbox samen en zoekt de goedkoopste supermarkt.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -17,6 +17,7 @@
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.12",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "vite": "^8.4.4",
