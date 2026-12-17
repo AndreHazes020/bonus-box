@@ -1,6 +1,8 @@
 import { INGREDIENT_BY_ID, PANTRY } from '../data/ingredients';
+import { PRICES } from '../data/prices';
 import { RECIPES, RECIPE_BY_ID, SERVES, type Diet } from '../data/recipes';
-import { amountLabel, countLabel } from '../engine/format';
+import { amountLabel, countLabel, list, plural } from '../engine/format';
+import { neverOrganic, organicSomewhere } from '../engine/plan';
 import { MAX_PERSONS } from '../engine/state';
 import { RecipeMeta, Stepper } from './bits';
 import { back, go, href } from './router';
@@ -11,6 +13,9 @@ const GROUPS: { diet: Diet; title: string }[] = [
   { diet: 'vlees', title: 'Met vlees' },
 ];
 
+/** Recepten waarvan geen enkele winkel elk product biologisch verkoopt. Die zitten alleen in een box die niet biologisch is. */
+const PLAIN = new Set(RECIPES.filter((r) => !organicSomewhere(r, PRICES)).map((r) => r.id));
+
 export function RecipeList() {
   return (
     <div class="page">
@@ -20,6 +25,12 @@ export function RecipeList() {
           {RECIPES.length} recepten voor door de week. Allemaal met minstens 250 gram groente per persoon,
           volkoren granen en zonder bewerkt vlees.
         </p>
+        {PLAIN.size > 0 && (
+          <p class="hint">
+            {plural(RECIPES.length - PLAIN.size, 'recept kan', 'recepten kunnen')} helemaal biologisch.
+            Bij de andere {PLAIN.size} staat het erbij: die krijg je alleen als je biologisch uitzet.
+          </p>
+        )}
       </header>
       {GROUPS.map((group) => (
         <section class="block" key={group.diet}>
@@ -29,7 +40,7 @@ export function RecipeList() {
               <li key={recipe.id} class="menu__item">
                 <div>
                   <a class="menu__title" href={href(`/recept/${recipe.id}`)}>{recipe.title}</a>
-                  <RecipeMeta minutes={recipe.minutes} pans={recipe.pans} diet={recipe.diet} />
+                  <RecipeMeta minutes={recipe.minutes} pans={recipe.pans} diet={recipe.diet} plain={PLAIN.has(recipe.id)} />
                 </div>
               </li>
             ))}
@@ -55,13 +66,20 @@ export function RecipePage({ id, query }: { id: string; query: string }) {
   const asked = Number(new URLSearchParams(query).get('p'));
   const persons = Number.isInteger(asked) && asked >= 1 && asked <= MAX_PERSONS ? asked : SERVES;
   const factor = persons / SERVES;
+  const never = PLAIN.has(id) ? neverOrganic(recipe, PRICES).map((ingId) => INGREDIENT_BY_ID[ingId].name) : [];
 
   return (
     <article class="page recipe">
       <header class="page__head">
         <button type="button" class="back" onClick={() => back('/recepten')}>Terug</button>
         <h1>{recipe.title}</h1>
-        <RecipeMeta minutes={recipe.minutes} pans={recipe.pans} diet={recipe.diet} />
+        <RecipeMeta minutes={recipe.minutes} pans={recipe.pans} diet={recipe.diet} plain={PLAIN.has(id)} />
+        {PLAIN.has(id) && (
+          <p class="hint">
+            {never.length ? `Niet biologisch te koop: ${list(never)}.` : 'Geen winkel verkoopt elk product voor dit recept biologisch.'}
+            {' '}Dit recept krijg je alleen in je box als je biologisch uitzet.
+          </p>
+        )}
       </header>
 
       <section class="block">

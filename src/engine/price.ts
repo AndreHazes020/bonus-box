@@ -180,43 +180,37 @@ export function basketFor(
   return { storeId, lines, ...quote(storeId, needs, organic, prices, lines) };
 }
 
-/** Aandeel biologische regels op de bon. */
-export function bioShare(bill: { bioLines: number; lineCount: number }): number {
-  return bill.lineCount ? bill.bioLines / bill.lineCount : 0;
+/** Regels op de bon die niet biologisch zijn. Wat de winkel niet verkoopt, is ook niet biologisch. */
+export function notOrganic(bill: { bioLines: number; lineCount: number }): number {
+  return bill.lineCount - bill.bioLines;
 }
 
-/** Zoveel minder biologisch dan de beste winkel mag een winkel hebben om nog mee te doen. */
-const BIO_MARGIN = 0.15;
+type Ranked = Pick<Quote, 'total' | 'missing' | 'bioLines' | 'lineCount'>;
 
 /**
- * Kiest uit de bonnen de winkel die we aanraden: de goedkoopste. Wie alles heeft gaat
- * voor. Kies je biologisch, dan doen alleen winkels mee die bijna net zo veel biologisch
- * kunnen leveren als de beste: anders wint de winkel die het minst biologisch verkoopt.
- *
- * De planner gebruikt dezelfde regel, zodat hij de week samenstelt voor de winkel die
- * je daarna ook echt te zien krijgt.
+ * De volgorde waarin we winkels aanraden. Kies je biologisch, dan gaat de winkel
+ * voor waar het meeste biologisch te koop is: een goedkopere winkel waar een deel
+ * gangbaar is, is niet wat je vroeg. Daarna telt wie alles verkoopt, en dan de prijs.
  */
-export function recommend<T extends Pick<Quote, 'total' | 'missing' | 'bioLines' | 'lineCount'>>(bills: readonly T[], organic: boolean): T | null {
-  let fewestMissing = Infinity;
-  for (const bill of bills) if (bill.missing < fewestMissing) fewestMissing = bill.missing;
-  let top = 0;
-  if (organic) {
-    for (const bill of bills) if (bill.missing === fewestMissing) top = Math.max(top, bioShare(bill));
-  }
+function rank(organic: boolean): (a: Ranked, b: Ranked) => number {
+  return (a, b) => (organic ? notOrganic(a) - notOrganic(b) : 0) || a.missing - b.missing || a.total - b.total;
+}
+
+/** Kiest uit de bonnen de winkel die we aanraden. */
+export function recommend<T extends Ranked>(bills: readonly T[], organic: boolean): T | null {
+  const before = rank(organic);
   let best: T | null = null;
-  for (const bill of bills) {
-    if (bill.missing !== fewestMissing) continue;
-    if (organic && bioShare(bill) < top - BIO_MARGIN) continue;
-    if (!best || bill.total < best.total) best = bill;
-  }
+  for (const bill of bills) if (!best || before(bill, best) < 0) best = bill;
   return best;
 }
 
 export interface Comparison {
-  /** Alle winkels, goedkoopste eerst. */
+  /** Alle winkels, de winkel die we aanraden eerst. */
   baskets: Basket[];
   /** De winkel die we aanraden. */
   best: Basket | null;
+  /** De winkel met het laagste bedrag. Dat is een andere dan `best` als daar minder biologisch is of iets ontbreekt. */
+  cheapest: Basket | null;
 }
 
 /** Zet de bonnen van de winkels naast elkaar en zegt welke we aanraden. */
@@ -225,6 +219,10 @@ export function compare(recipeIds: string[], persons: number, organic: boolean, 
   const baskets = storeIds
     .filter((id) => prices.stores[id])
     .map((id) => basketFor(id, recipeIds, persons, organic, prices, needs))
-    .sort((a, b) => a.total - b.total);
-  return { baskets, best: recipeIds.length ? recommend(baskets, organic) : null };
+    .sort(rank(organic));
+  const best = recipeIds.length ? baskets[0] ?? null : null;
+  // Bij een gelijk bedrag blijft de aangeraden winkel de goedkoopste.
+  let cheapest = best;
+  for (const basket of baskets) if (cheapest && basket.total < cheapest.total - 1e-9) cheapest = basket;
+  return { baskets, best, cheapest };
 }

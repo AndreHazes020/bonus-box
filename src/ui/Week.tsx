@@ -4,16 +4,16 @@ import { PANTRY, type Aisle } from '../data/ingredients';
 import { PRICES } from '../data/prices';
 import { RECIPE_BY_ID } from '../data/recipes';
 import { STORE_BY_ID, ahBasketUrl } from '../data/stores';
-import { amountLabel, dayLabel, euro, plural, priceDay } from '../engine/format';
-import { alternatives, eligible, plan } from '../engine/plan';
-import { compare, type Basket, type Line } from '../engine/price';
-import { decodeState, encodeState, type BoxState } from '../engine/state';
-import { PriceTag, RecipeMeta, Segmented } from './bits';
-import { go, href } from './router';
+import { amountLabel, dayLabel, euro, list, organicLabel, plural, priceDay } from '../engine/format';
+import { absentDiets, alternatives, eligible, plan } from '../engine/plan';
+import { compare, notOrganic, type Basket, type Line } from '../engine/price';
+import { ALL_STORES, DELIVERY_STORES, decodeState, encodeState, type BoxState } from '../engine/state';
+import { AbsentNotice, PriceTag, RecipeMeta, Segmented } from './bits';
+import { amend, go, href } from './router';
 
 const AISLES: { id: Aisle; label: string }[] = [
   { id: 'groente', label: 'Groente en fruit' },
-  { id: 'zuivel', label: 'Zuivel en eieren' },
+  { id: 'zuivel', label: 'Zuivel, eieren en tofu' },
   { id: 'vlees-vis', label: 'Vlees en vis' },
   { id: 'houdbaar', label: 'Houdbaar' },
   { id: 'diepvries', label: 'Diepvries' },
@@ -141,7 +141,7 @@ export function Week({ query }: { query: string }) {
 
   // De gekozen recepten horen in de link, zodat een gedeelde box morgen dezelfde box is.
   useEffect(() => {
-    if (!state.recipes.length && recipeIds.length) go('/week', encodeState({ ...state, recipes: recipeIds }), true);
+    if (!state.recipes.length && recipeIds.length) amend('/week', query, encodeState({ ...state, recipes: recipeIds }));
   }, [query]);
 
   const set = (patch: Partial<BoxState>): void => go('/week', encodeState({ ...state, recipes: recipeIds, ...patch }), true);
@@ -154,6 +154,9 @@ export function Week({ query }: { query: string }) {
     () => (state.organic ? compare(recipeIds, state.persons, false, state.stores, PRICES).best : null),
     [recipesKey, state.persons, state.organic, state.stores.join('.')],
   );
+
+  // Per avond de recepten die je ervoor kunt inwisselen. Leeg betekent: voor die avond past er niets anders.
+  const swaps = useMemo(() => recipeIds.map((_, index) => alternatives(recipeIds, index, state, PRICES)), [recipesKey, query]);
 
   const basket = comparison.baskets.find((b) => b.storeId === state.store) ?? comparison.best;
   const [seen, setSeen] = useState<Record<number, string[]>>({});
@@ -176,15 +179,21 @@ export function Week({ query }: { query: string }) {
 
   const store = STORE_BY_ID[basket.storeId];
   const meals = recipeIds.length;
-  const canSwap = eligible(state).some((r) => !recipeIds.includes(r.id));
+  const pool = eligible(state, PRICES);
+  const canSwap = pool.some((r) => !recipeIds.includes(r.id));
   const best = comparison.best;
-  const cheapest = comparison.baskets[0];
+  const cheapest = comparison.cheapest;
+  // Wat bij deze winkel niet biologisch te koop is, terwijl je daar wel om vroeg.
+  const plainLines = state.organic ? basket.lines.filter((l) => !l.product?.bio) : [];
+  // Soorten eten die je koos, maar die bij deze winkels en keuzes niet in de box kunnen.
+  const absent = absentDiets(state, PRICES, state.mode === 'bezorgen' ? DELIVERY_STORES : ALL_STORES)
+    .filter((gap) => !recipeIds.some((id) => RECIPE_BY_ID[id].diet === gap.diet));
   const basketUrl = state.mode === 'bezorgen' && basket.storeId === 'ah'
     ? ahBasketUrl(basket.lines.flatMap((l) => (l.product ? [{ link: l.product.link, packs: l.packs }] : [])))
     : null;
 
   const swap = (index: number): void => {
-    const options = alternatives(recipeIds, index, state, PRICES);
+    const options = swaps[index] ?? [];
     if (!options.length) return;
     const tried = seen[index] ?? [];
     const fresh = options.find((id) => !tried.includes(id));
@@ -195,7 +204,6 @@ export function Week({ query }: { query: string }) {
   };
   // Een ander menu vermijdt alles wat je in dit bezoek al voorbij zag komen. Is alles geweest, dan begint het opnieuw.
   const otherMenu = (): void => {
-    const pool = eligible(state);
     let avoid = new Set([...shown, ...recipeIds]);
     if (pool.filter((r) => !avoid.has(r.id)).length < recipeIds.length) avoid = new Set(recipeIds);
     setShown([...avoid]);
@@ -229,7 +237,7 @@ export function Week({ query }: { query: string }) {
   const pantry = [...new Set(recipeIds.flatMap((id) => RECIPE_BY_ID[id].pantry))].map((key) => PANTRY[key]);
   const summary = [
     `${plural(meals, 'avond', 'avonden')} voor ${plural(state.persons, 'persoon', 'personen')}`,
-    state.organic ? 'biologisch waar het kan' : 'niet biologisch',
+    state.organic ? organicLabel(basket) : 'niet biologisch',
     state.mode === 'bezorgen' ? 'laten bezorgen' : 'zelf halen',
   ].join(', ');
 
@@ -258,7 +266,7 @@ export function Week({ query }: { query: string }) {
                   <a class="menu__title" href={href(`/recept/${id}`, `p=${state.persons}`)}>{recipe.title}</a>
                   <RecipeMeta minutes={recipe.minutes} pans={recipe.pans} diet={recipe.diet} />
                 </div>
-                {canSwap && (
+                {swaps[index]?.length > 0 && (
                   <button type="button" class="btn btn--quiet btn--small" onClick={() => swap(index)} aria-label={`Wissel ${recipe.title} voor een ander recept`}>
                     Wissel
                   </button>
@@ -267,12 +275,15 @@ export function Week({ query }: { query: string }) {
             );
           })}
         </ol>
+        {absent.map((gap) => <AbsentNotice key={gap.diet} gap={gap} stores={state.stores} />)}
         {canSwap && <button type="button" class="btn btn--quiet" onClick={otherMenu}>Geef me een ander menu</button>}
-        <p class="hint">Vlees en vis staan bovenaan: die eet je het best als eerste.</p>
+        {recipeIds.some((id) => RECIPE_BY_ID[id].diet !== 'vega') && (
+          <p class="hint">Vlees en vis staan bovenaan: die eet je het best als eerste.</p>
+        )}
       </section>
 
       <section class="block">
-        <h2>Welke winkel is het goedkoopst?</h2>
+        <h2>{state.organic ? 'Waar is het biologisch het goedkoopst?' : 'Welke winkel is het goedkoopst?'}</h2>
         <ul class="stores">
           {comparison.baskets.map((b) => (
             <li key={b.storeId}>
@@ -282,7 +293,7 @@ export function Week({ query }: { query: string }) {
                   {b === best && <span class="store__pick">Onze keuze</span>}
                 </span>
                 <span class="store__note">
-                  {state.organic && `${b.bioLines} van ${b.lines.length} biologisch`}
+                  {state.organic && organicLabel(b)}
                   {state.organic && b.missing > 0 && ', '}
                   {b.missing > 0 && `${b.missing} niet gevonden`}
                 </span>
@@ -291,15 +302,18 @@ export function Week({ query }: { query: string }) {
             </li>
           ))}
         </ul>
-        {best && cheapest !== best && (
+        {best && cheapest && cheapest !== best && (
           <p class="hint">
-            {STORE_BY_ID[cheapest.storeId].name} is goedkoper, maar heeft {state.organic ? 'minder biologisch' : 'niet alles'}.
+            {STORE_BY_ID[cheapest.storeId].name} is {euro(best.total - cheapest.total)} goedkoper,
+            maar {state.organic && notOrganic(cheapest) > notOrganic(best)
+              ? `daar is ${notOrganic(best) === 0 ? 'niet alles' : 'minder'} biologisch te koop`
+              : 'verkoopt niet alles'}.
             Tik op een winkel om die te kiezen.
           </p>
         )}
         {plainBest && (
           <p class="hint">
-            Niet biologisch kost deze box {euro(plainBest.total)} bij {STORE_BY_ID[plainBest.storeId].name}.
+            Niet biologisch kost dezelfde box {euro(plainBest.total)} bij {STORE_BY_ID[plainBest.storeId].name}.
           </p>
         )}
         <p class="hint">
@@ -310,6 +324,12 @@ export function Week({ query }: { query: string }) {
 
       <section class="block block--list">
         <h2>{state.mode === 'bezorgen' ? `Bestellen bij ${store.name}` : `Boodschappenlijst voor ${store.name}`}</h2>
+        {plainLines.length > 0 && (
+          <p class="notice">
+            Niet biologisch te koop bij {store.name}: {list(plainLines.map((l) => l.ing.name))}.
+            {best && best !== basket && notOrganic(best) === 0 && ` Bij ${STORE_BY_ID[best.storeId].name} is wel alles biologisch.`}
+          </p>
+        )}
         {basketUrl ? (
           <>
             <a class="btn btn--wide" href={basketUrl} target="_blank" rel="noopener">Zet alles in mijn mandje bij Albert Heijn</a>

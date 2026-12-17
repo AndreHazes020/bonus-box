@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Candidate } from '../src/engine/match';
-import { basketFor, compare, needsOf, packsFor, pickProduct, type PriceData } from '../src/engine/price';
+import { basketFor, compare, needsOf, packsFor, pickProduct, recommend, type PriceData } from '../src/engine/price';
 
 const c = (name: string, price: number, qty: number, bio: 0 | 1 = 0): Candidate => [name, name, price, qty, bio];
 
@@ -18,7 +18,7 @@ describe('wat de recepten samen nodig hebben', () => {
   it('telt hetzelfde ingrediënt uit meerdere recepten op en schaalt mee met het aantal personen', () => {
     const needs = needsOf(['spaghetti-bolognese', 'chili-con-carne'], 4);
     expect(needs.get('rundergehakt')).toEqual({ need: 600, recipes: ['spaghetti-bolognese', 'chili-con-carne'] });
-    expect(needs.get('spaghetti')?.need).toBe(320);
+    expect(needs.get('pasta')?.need).toBe(320);
   });
 });
 
@@ -45,15 +45,15 @@ const prices: PriceData = {
   date: '2026-01-01',
   source: 'test',
   stores: {
-    duur: { url: 'https://duur.example/', items: { rundergehakt: [c('Bio gehakt', 6, 300, 1)], spaghetti: [c('Bio spaghetti', 1, 500, 1)], ui: [c('Bio ui', 1.2, 500, 1)] } },
-    goedkoop: { url: 'https://goedkoop.example/', items: { rundergehakt: [c('Gehakt', 4, 300)], spaghetti: [c('Spaghetti', 0.9, 500)], ui: [c('Ui', 1, 1000)] } },
+    duur: { url: 'https://duur.example/', items: { rundergehakt: [c('Bio gehakt', 6, 300, 1)], pasta: [c('Bio spaghetti', 1, 500, 1)], ui: [c('Bio ui', 1.2, 500, 1)] } },
+    goedkoop: { url: 'https://goedkoop.example/', items: { rundergehakt: [c('Gehakt', 4, 300)], pasta: [c('Spaghetti', 0.9, 500)], ui: [c('Ui', 1, 1000)] } },
     half: { url: 'https://half.example/', items: { rundergehakt: [c('Gehakt', 3, 300)] } },
   },
 };
 // Alleen de ingrediënten die in de testprijzen staan tellen mee in deze controles.
 const only = (ids: string[], storeId: string, organic: boolean) => {
   const basket = basketFor(storeId, ids, 2, organic, prices);
-  return basket.lines.filter((l) => ['rundergehakt', 'spaghetti', 'ui'].includes(l.ing.id));
+  return basket.lines.filter((l) => ['rundergehakt', 'pasta', 'ui'].includes(l.ing.id));
 };
 
 describe('de bon van één winkel', () => {
@@ -68,7 +68,7 @@ describe('de bon van één winkel', () => {
   });
   it('schat de prijs als de winkel iets niet heeft en telt dat als gemis', () => {
     const basket = basketFor('half', ['spaghetti-bolognese'], 2, false, prices);
-    const spaghetti = basket.lines.find((l) => l.ing.id === 'spaghetti');
+    const spaghetti = basket.lines.find((l) => l.ing.id === 'pasta');
     expect(spaghetti?.product).toBeNull();
     expect(spaghetti?.cost).toBe(1);
     expect(basket.missing).toBeGreaterThan(0);
@@ -81,7 +81,41 @@ describe('de bon van één winkel', () => {
   });
 });
 
+describe('de winkel die we aanraden', () => {
+  const bill = (total: number, bioLines: number, missing = 0) => ({ total, missing, bioLines, lineCount: 10 });
+
+  it('is met biologisch de winkel waar alles biologisch is, ook als een winkel met bijna alles goedkoper is', () => {
+    const bijna = bill(20, 9);
+    const alles = bill(25, 10);
+    expect(recommend([bijna, alles], true)).toBe(alles);
+  });
+  it('is van de winkels met evenveel biologisch de goedkoopste', () => {
+    const duur = bill(25, 10);
+    const goedkoop = bill(22, 10);
+    expect(recommend([duur, bill(18, 7), goedkoop], true)).toBe(goedkoop);
+  });
+  it('is bij evenveel biologisch de winkel die alles verkoopt', () => {
+    const mist = bill(20, 8, 2);
+    const heeft = bill(24, 8);
+    expect(recommend([mist, heeft], true)).toBe(heeft);
+  });
+  it('is zonder biologisch de goedkoopste winkel die alles verkoopt', () => {
+    const mist = bill(20, 0, 1);
+    const heeft = bill(24, 0);
+    expect(recommend([mist, heeft, bill(26, 10)], false)).toBe(heeft);
+  });
+  it('bestaat niet zonder winkels', () => expect(recommend([], true)).toBeNull());
+});
+
 describe('winkels vergelijken', () => {
+  it('zet met biologisch de winkel met het meeste biologisch bovenaan, niet de goedkoopste', () => {
+    const { baskets } = compare(['spaghetti-bolognese'], 2, true, ['goedkoop', 'duur'], prices);
+    expect(baskets.map((b) => b.storeId)).toEqual(['duur', 'goedkoop']);
+  });
+  it('zet zonder biologisch de winkel die alles verkoopt bovenaan', () => {
+    const { baskets } = compare(['spaghetti-bolognese'], 2, false, ['half', 'duur', 'goedkoop'], prices);
+    expect(baskets.map((b) => b.storeId)).toEqual(['goedkoop', 'duur', 'half']);
+  });
   it('raadt zonder biologisch de goedkoopste complete winkel aan', () => {
     const { best, baskets } = compare(['spaghetti-bolognese'], 2, false, ['duur', 'goedkoop'], prices);
     expect(best?.storeId).toBe('goedkoop');
@@ -91,8 +125,17 @@ describe('winkels vergelijken', () => {
     const { best } = compare(['spaghetti-bolognese'], 2, true, ['duur', 'goedkoop'], prices);
     expect(best?.storeId).toBe('duur');
   });
+  it('zegt welke winkel het goedkoopst is, ook als we een andere aanraden', () => {
+    const { best, cheapest } = compare(['spaghetti-bolognese'], 2, true, ['duur', 'goedkoop'], prices);
+    expect(best?.storeId).toBe('duur');
+    expect(cheapest?.storeId).toBe('goedkoop');
+  });
+  it('noemt de aangeraden winkel ook de goedkoopste als geen winkel goedkoper is', () => {
+    const { best, cheapest } = compare(['spaghetti-bolognese'], 2, false, ['duur', 'goedkoop'], prices);
+    expect(cheapest).toBe(best);
+  });
   it('kent geen beste winkel zonder recepten of winkels', () => {
-    expect(compare([], 2, true, ['duur'], prices).best).toBeNull();
-    expect(compare(['spaghetti-bolognese'], 2, true, ['bestaat-niet'], prices).best).toBeNull();
+    expect(compare([], 2, true, ['duur'], prices)).toMatchObject({ best: null, cheapest: null });
+    expect(compare(['spaghetti-bolognese'], 2, true, ['bestaat-niet'], prices)).toMatchObject({ best: null, cheapest: null });
   });
 });

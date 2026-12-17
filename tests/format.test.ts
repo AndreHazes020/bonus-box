@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { INGREDIENT_BY_ID } from '../src/data/ingredients';
-import { ageLabel, amountLabel, countLabel, dayLabel, euro, measure, plural, priceDay } from '../src/engine/format';
+import { ageLabel, amountLabel, countLabel, dayLabel, euro, list, measure, organicLabel, plural, priceDay, roughEuro } from '../src/engine/format';
 
 const ing = (id: string) => INGREDIENT_BY_ID[id];
 // Een harde spatie houdt getal en eenheid bij elkaar aan het eind van een regel.
@@ -11,6 +11,12 @@ describe('bedragen en hoeveelheden opschrijven', () => {
     expect(euro(3.4)).toBe(nb('€~3,40'));
     expect(euro(34.9)).toBe(nb('€~34,90'));
     expect(euro(0)).toBe(nb('€~0,00'));
+  });
+
+  it('schrijft een bedrag bij benadering in hele euro\'s', () => {
+    expect(roughEuro(5.85)).toBe(nb('€~6'));
+    expect(roughEuro(9.45)).toBe(nb('€~9'));
+    expect(roughEuro(12)).toBe(nb('€~12'));
   });
 
   it('schrijft halven en kwarten als breuk', () => {
@@ -56,6 +62,25 @@ describe('bedragen en hoeveelheden opschrijven', () => {
     expect(plural(5, 'avond', 'avonden')).toBe('5 avonden');
     expect(dayLabel('2026-12-17')).toBe('17 december');
     expect(dayLabel('2027-01-03')).toBe('3 januari');
+  });
+});
+
+describe('hoeveel van de bon biologisch is', () => {
+  it('zegt het kort als alles biologisch is', () => {
+    expect(organicLabel({ bioLines: 14, lineCount: 14 })).toBe('alles biologisch');
+  });
+  it('telt eerlijk als dat niet zo is', () => {
+    expect(organicLabel({ bioLines: 13, lineCount: 14 })).toBe('13 van 14 biologisch');
+    expect(organicLabel({ bioLines: 0, lineCount: 14 })).toBe('0 van 14 biologisch');
+  });
+});
+
+describe('een rijtje opsommen', () => {
+  it('zet "en" voor het laatste', () => {
+    expect(list(['Albert Heijn'])).toBe('Albert Heijn');
+    expect(list(['Albert Heijn', 'Jumbo'])).toBe('Albert Heijn en Jumbo');
+    expect(list(['Albert Heijn', 'Jumbo', 'PLUS'])).toBe('Albert Heijn, Jumbo en PLUS');
+    expect(list([])).toBe('');
   });
 });
 

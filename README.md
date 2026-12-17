@@ -1,16 +1,24 @@
 # Prakkie voor een Prikkie
 
-Een week gezond avondeten voor weinig geld. Je kiest voor hoeveel mensen je kookt, hoeveel avonden, vlees, vis of vega, hoe lang je wilt koken en hoeveel pannen je wilt afwassen. De site stelt een weekbox samen, rekent uit bij welke supermarkt die het minst kost en geeft je een mandje of een boodschappenlijst.
+Een week biologisch en gezond avondeten voor weinig geld. Je kiest voor hoeveel mensen je kookt, hoeveel avonden, vega of ook vlees en vis, hoe lang je wilt koken en hoeveel pannen je wilt afwassen. De site stelt een weekbox samen waarin elk product biologisch is, rekent uit bij welke supermarkt die het minst kost en geeft je een mandje of een boodschappenlijst.
 
 Live: https://andrehazes020.github.io/bonus-box/
 
 ## Zo werkt het
 
 1. **Recepten kiezen.** De planner zoekt in de recepten naar de goedkoopste afwisselende week. Hij kiest recepten die elkaars pakken opmaken, zodat er zo weinig mogelijk overblijft.
-2. **Winkels vergelijken.** Voor elk ingrediënt zoekt hij per supermarkt het voordeligste product, biologisch als je dat kiest, en telt de bon op.
+2. **Winkels vergelijken.** Een box komt van één winkel. Per supermarkt zoekt de planner de beste week uit wat die winkel verkoopt, met voor elk ingrediënt het voordeligste product, en houdt de winkel over waar dat het minst kost.
 3. **Bestellen of halen.** Bij Albert Heijn gaat de hele box met één link in het mandje. Bij de andere winkels krijg je een afvinklijst met links naar de producten.
 
 De site draait helemaal in de browser. Er is geen server en geen account, en er wordt niets over bezoekers opgeslagen.
+
+## Alles biologisch
+
+Staat biologisch aan, en zo begint het formulier, dan kiest de planner bij een winkel alleen recepten waarvan die winkel elk product biologisch verkoopt. De box is dan helemaal biologisch. Kunnen er bij de gekozen winkels te weinig recepten helemaal biologisch, dan krijgt de box minder avonden en zegt het formulier dat erbij.
+
+Het formulier begint met vega, omdat dat biologisch het goedkoopst is. Vlees en vis kies je erbij. Tonijn, makreel en witvis zijn niet biologisch te koop: recepten daarmee komen alleen in een box die niet biologisch is, en dat staat bij het recept.
+
+Met `npm run prices -- --report all` zie je per winkel welke ingrediënten er biologisch gevonden worden.
 
 ## Recepten aanpassen
 
@@ -45,7 +53,7 @@ De prijzen komen uit de open data van [Checkjebon](https://www.checkjebon.nl). E
 Goed om te weten:
 
 - Checkjebon werkt de prijzen niet elke dag bij. De site laat daarom zien van welke dag de prijzen zijn en hoe oud ze zijn.
-- Supermarkten passen prijzen tussendoor aan. In een proef op 17 december 2026 kostte de voorbeeldbox in het echte mandje van Albert Heijn € 30,75 tegen € 31,25 berekend, maar 13 van de 18 losse prijzen weken af, tot 50 cent per product.
+- Supermarkten passen prijzen tussendoor aan. In een proef op 17 december 2026 kostte een box van 18 producten in het echte mandje van Albert Heijn € 30,75 tegen € 31,25 berekend, maar 13 van de 18 losse prijzen weken af, tot 50 cent per product.
 - Aanbiedingen, bezorgkosten en het minimale bestelbedrag tellen niet mee.
 - Picnic staat er niet bij, omdat Picnic zijn prijzen alleen in de app laat zien nadat je bent ingelogd. Aldi staat niet in de open data, en van Lidl ontbreken de verpakkingsmaten.
 
@@ -76,6 +84,8 @@ De site is gebouwd met Vite, Preact en TypeScript.
 | `src/ui/` | de pagina's |
 | `scripts/` | prijzen ophalen |
 | `tests/` | controles op recepten, prijzen en rekenregels |
+
+De tests van de planner rekenen met een vaste prijslijst in `tests/fixtures/prices.json`, zodat ze niet omvallen als de prijzen veranderen. Verander je ingrediënten of de regels waarmee producten gevonden worden, kopieer dan `src/data/prices.json` daar opnieuw naartoe.
 
 ## Publiceren
 

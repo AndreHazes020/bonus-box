@@ -19,12 +19,13 @@ export const MINUTE_OPTIONS = [20, 30, 45];
 export const MAX_PERSONS = 8;
 export const MAX_DINNERS = 7;
 
-const DIETS: Diet[] = ['vega', 'vis', 'vlees'];
+export const ALL_DIETS: Diet[] = ['vega', 'vis', 'vlees'];
 
 export const DEFAULT_STATE: BoxState = {
   persons: 2,
   dinners: 5,
-  diets: DIETS,
+  // Vega is biologisch het goedkoopst. Vlees en vis kies je er zelf bij.
+  diets: ['vega'],
   maxMinutes: 30,
   maxPans: 2,
   organic: true,
@@ -61,7 +62,7 @@ export function decodeState(query: string): BoxState {
   const mode: Mode = params.get('m') === 'h' ? 'halen' : 'bezorgen';
   const allowedStores = mode === 'bezorgen' ? DELIVERY_STORES : ALL_STORES;
   const stores = [...new Set(list('s'))].filter((id) => allowedStores.includes(id));
-  const diets = DIETS.filter((diet) => list('d').includes(diet));
+  const diets = ALL_DIETS.filter((diet) => list('d').includes(diet));
   const minutes = Number(params.get('t'));
   const recipes = [...new Set(list('r'))].filter((id) => RECIPE_BY_ID[id]).slice(0, MAX_DINNERS);
   const store = params.get('w');

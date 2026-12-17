@@ -2,18 +2,20 @@ import { useEffect, useState } from 'preact/hooks';
 import { PRICES } from '../data/prices';
 import type { Diet } from '../data/recipes';
 import { STORE_BY_ID } from '../data/stores';
-import { euro, plural } from '../engine/format';
-import { eligible, plan } from '../engine/plan';
-import { compare, type Basket } from '../engine/price';
+import { exampleFor } from '../engine/example';
+import { euro, list, plural, roughEuro } from '../engine/format';
+import { absentDiets, capacity, plan } from '../engine/plan';
+import { compare, notOrganic, type Basket } from '../engine/price';
 import {
-  ALL_STORES, DEFAULT_STATE, DELIVERY_STORES, MAX_DINNERS, MAX_PERSONS, MINUTE_OPTIONS, decodeState, encodeState,
+  ALL_DIETS, ALL_STORES, DELIVERY_STORES, MAX_DINNERS, MAX_PERSONS, MINUTE_OPTIONS, decodeState, encodeState,
   type BoxState, type Mode,
 } from '../engine/state';
-import { Chip, DIET_LABEL, Segmented, Stepper, Switch } from './bits';
+import { AbsentNotice, Chip, DIET_LABEL, Segmented, Stepper, Switch, chosenStores } from './bits';
 import { example } from './example';
 import { go } from './router';
 
-const DIETS: Diet[] = ['vega', 'vis', 'vlees'];
+/** De winkels waar je bij bezorgen of halen uit kunt kiezen. */
+const storesFor = (mode: Mode): string[] => (mode === 'bezorgen' ? DELIVERY_STORES : ALL_STORES);
 
 interface Outcome {
   /** De keuzes waar deze uitkomst bij hoort. */
@@ -27,12 +29,9 @@ interface Outcome {
   otherTotal?: number | null;
 }
 
-/** De recepten voor deze keuzes. De standaardkeuzes zijn bij het bouwen van de site al uitgerekend. */
+/** De recepten voor deze keuzes. De keuzes waar bijna iedereen mee begint zijn bij het bouwen van de site al uitgerekend. */
 function recipesFor(state: BoxState): string[] {
-  const isDefault = (organic: boolean): boolean => encodeState(state) === encodeState({ ...DEFAULT_STATE, organic });
-  if (isDefault(true)) return example().organic;
-  if (isDefault(false)) return example().plain;
-  return plan(state, PRICES).recipeIds;
+  return exampleFor(state, example()) ?? plan(state, PRICES).recipeIds;
 }
 
 function outcomeFor(state: BoxState, query: string): Outcome {
@@ -76,26 +75,41 @@ export function BoxForm({ query }: { query: string }) {
     go('/box', encodeState({ ...state, ...patch, recipes: [], store: null }), true);
 
   const { outcome, busy } = useOutcome(state, query);
-  const fits = eligible(state).length;
+  const fits = capacity(state, PRICES);
   const meals = Math.min(state.dinners, fits);
+  // Ligt het aan biologisch dat er weinig recepten passen? Een box komt van één winkel, en niet elke winkel heeft alles biologisch.
+  const organicLimits = state.organic && capacity({ ...state, organic: false }, PRICES) > fits;
   const best = outcome?.best ?? null;
-  const storesOnOffer = state.mode === 'bezorgen' ? DELIVERY_STORES : ALL_STORES;
+  const storesOnOffer = storesFor(state.mode);
   const difference = !busy && best && typeof outcome?.otherTotal === 'number' ? Math.abs(outcome.otherTotal - best.total) : null;
+  // Soorten eten die je koos, maar die bij deze winkels en keuzes niet in de box kunnen.
+  const absent = meals > 0 ? absentDiets(state, PRICES, storesOnOffer) : [];
 
   const toggleDiet = (diet: Diet): void => {
-    const next = state.diets.includes(diet) ? state.diets.filter((d) => d !== diet) : DIETS.filter((d) => d === diet || state.diets.includes(d));
+    const next = state.diets.includes(diet) ? state.diets.filter((d) => d !== diet) : ALL_DIETS.filter((d) => d === diet || state.diets.includes(d));
     if (next.length) set({ diets: next });
   };
   const toggleStore = (id: string): void => {
     const next = state.stores.includes(id) ? state.stores.filter((s) => s !== id) : storesOnOffer.filter((s) => s === id || state.stores.includes(s));
     if (next.length) set({ stores: next });
   };
-  const setMode = (mode: Mode): void => set({ mode, stores: mode === 'bezorgen' ? DELIVERY_STORES : ALL_STORES });
+  const setMode = (mode: Mode): void => set({ mode, stores: storesFor(mode) });
 
-  const dietHint = state.diets.length === 1 ? 'Meer dan één mag.'
+  const dietHint = state.diets.length === 1
+    ? state.diets[0] === 'vega' ? 'Vega is het goedkoopst. Tik vis of vlees aan als je dat erbij wilt.' : 'Meer dan één mag. Met vega erbij wordt je box goedkoper.'
     : state.dinners >= state.diets.length
       ? 'Van elke soort die je kiest komt er minstens één gerecht in je box. De rest is wat het goedkoopst is, en dat is vaak vega.'
       : 'Voor zo weinig avonden kiezen we wat het goedkoopst is.';
+
+  const about = difference === null || difference < 0.5 ? '' : roughEuro(difference);
+  const organicHint = state.organic
+    ? [
+      !busy && best && notOrganic(best) === 0 ? 'Elk product in je box is biologisch.' : '',
+      about ? `Niet biologisch scheelt ongeveer ${about}.` : '',
+    ].filter(Boolean).join(' ')
+    : about ? `Alles biologisch kost ongeveer ${about} meer.` : '';
+
+  const moreChoice = `${organicLimits && state.stores.length < storesOnOffer.length ? 'Zet er een winkel bij, of kies' : 'Kies'} een langere kooktijd, twee pannen of meer soorten eten voor meer keus.`;
 
   return (
     <form
@@ -123,11 +137,12 @@ export function BoxForm({ query }: { query: string }) {
         <fieldset class="field">
           <legend>Wat eet je?</legend>
           <div class="chips">
-            {DIETS.map((diet) => (
+            {ALL_DIETS.map((diet) => (
               <Chip key={diet} pressed={state.diets.includes(diet)} onToggle={() => toggleDiet(diet)}>{DIET_LABEL[diet]}</Chip>
             ))}
           </div>
           <p class="hint">{dietHint}</p>
+          {absent.map((gap) => <AbsentNotice key={gap.diet} gap={gap} stores={state.stores} />)}
         </fieldset>
 
         <fieldset class="field">
@@ -152,10 +167,7 @@ export function BoxForm({ query }: { query: string }) {
           <legend>Biologisch?</legend>
           <Switch
             checked={state.organic} onChange={(organic) => set({ organic })}
-            label="Biologisch waar het te koop is"
-            hint={difference === null || difference < 0.5 ? undefined
-              : state.organic ? `Zonder biologisch scheelt het je ongeveer ${euro(Math.round(difference))}.`
-              : `Met biologisch kost het ongeveer ${euro(Math.round(difference))} meer.`}
+            label="Alles biologisch" hint={organicHint || undefined}
           />
         </fieldset>
 
@@ -187,9 +199,9 @@ export function BoxForm({ query }: { query: string }) {
         {meals < state.dinners && (
           <p class="notice" role="status">
             {meals === 0
-              ? 'Voor deze keuzes hebben we geen recepten.'
-              : `Voor deze keuzes hebben we ${plural(fits, 'recept', 'recepten')}, dus je box krijgt ${plural(meals, 'avond', 'avonden')}.`}
-            {' '}Kies een langere kooktijd, twee pannen of meer soorten eten voor meer keus.
+              ? organicLimits ? `Voor deze keuzes kunnen we bij ${chosenStores(state.stores)} geen recept helemaal biologisch maken.` : 'Voor deze keuzes hebben we geen recepten.'
+              : `${organicLimits ? `Helemaal biologisch hebben we voor deze keuzes bij ${chosenStores(state.stores)}` : 'Voor deze keuzes hebben we'} ${plural(fits, 'recept', 'recepten')}, dus je box krijgt ${plural(meals, 'avond', 'avonden')}.`}
+            {' '}{moreChoice}
           </p>
         )}
       </div>
@@ -203,7 +215,10 @@ export function BoxForm({ query }: { query: string }) {
               <strong>{euro(best.total)}</strong>{' '}
               {busy ? <span>Even rekenen…</span> : (
                 <>
-                  <span>bij {STORE_BY_ID[best.storeId].name}</span>{' '}
+                  <span>
+                    bij {STORE_BY_ID[best.storeId].name}
+                    {absent.length > 0 && `, zonder ${list(absent.map((gap) => DIET_LABEL[gap.diet].toLowerCase()))}`}
+                  </span>{' '}
                   <span class="orderbar__meal">{euro(best.total / (state.persons * outcome.recipeIds.length))} per persoon per maaltijd</span>
                 </>
               )}

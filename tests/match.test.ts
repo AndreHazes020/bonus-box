@@ -35,8 +35,21 @@ describe('producten bij ingrediënten zoeken', () => {
     ['bieten', 'Bio+ Biologische rode bieten gekookt'],
     ['tomatenblokjes', 'Bio+ Biologische tomatenstukjes'],
     ['kidneybonen', 'AH Terra Biologisch kidneybonen'],
-    ['spaghetti', 'Bio+ Spaghetti volkoren'],
-    ['penne', 'AH Biologisch Macaroni volkoren'],
+    ['pasta', 'Bio+ Spaghetti volkoren'],
+    ['pasta', 'AH Biologisch Macaroni volkoren'],
+    ['pasta', "Jumbo's Biologisch Volkoren Penne Rigate 500 g"],
+    ['tomatenblokjes', 'BIO+ Tomaten gepeld'],
+    ['tomatenblokjes', 'Bio+ Gepelde tomaten'],
+    ['champignons', 'Biologisch PLUS Paddenstoelen Champignons wit bio'],
+    ['tofu', 'AH Terra Biologische tofu'],
+    ['tofu', 'Bio+ Tofu blok'],
+    ['zuurkool', 'AH Biologisch Zuurkool naturel'],
+    ['zuurkool', 'BIO+ Wijnzuurkool'],
+    ['zuurkool', 'Jumbo Biologisch Zuurkool met Kruiden 520 g'],
+    ['bruine-bonen', 'AH Terra Biologisch hollandse bruine bonen'],
+    ['bruine-bonen', 'Jumbo Biologische Bruine Bonen 400 g'],
+    ['zalm', 'AH Biologisch Zalmfilet op huid'],
+    ['zalm', 'Jumbo Biologische Zalmfilet met Huid 175 g'],
     ['rijst', 'BIO+ Zilvervlies rijst'],
     ['eieren', 'AH Biologisch Eieren S M L'],
     ['feta', 'Melkan Zachte witte kaas 45+'],
@@ -62,8 +75,32 @@ describe('producten bij ingrediënten zoeken', () => {
     ['tomatenblokjes', 'AH Tomatenblokjes met basilicum'],
     ['linzen', 'Bonbebe Bio M1512 zoete aardappel linzen stamppot'],
     ['linzen', 'AH Terra Biologisch rode linzen'],
-    ['spaghetti', "Grand' Italia Spaghetti half volkoren"],
-    ['spaghetti', 'AH Spaghetti'],
+    ['linzen', 'Smaakt Linzen pompoensoep biologisch'],
+    ['witte-bonen', 'Jumbo Biologisch Witte Bonen in Tomatensaus 360 g'],
+    ['pasta', "Grand' Italia Spaghetti half volkoren"],
+    ['pasta', 'AH Spaghetti'],
+    ['pasta', 'AH Biologisch Volkoren spaghetti bolognese 8m+'],
+    ['pasta', 'Mama Deli 12+ mlt volkoren macaroni, tomaat'],
+    ['tomatenblokjes', 'Mutti Tomatensaus Pelati Bio 400g'],
+    ['tomatenblokjes', 'BIO+ Witte bonen in tomatensaus'],
+    ['tomatenblokjes', 'AH Garnalen rauw en gepeld'],
+    ['tofu', 'Vivera Tofu gerookt'],
+    ['tofu', 'AH Terra Biologische tofureepjes pittig'],
+    ['tofu', 'Vivera Zachte tofu'],
+    ['tofu', 'AH Terra Tofu burger spinazie'],
+    ['zuurkool', 'Smaakt Zuurkool & rode biet bio'],
+    ['zuurkool', 'AH Stamppot zuurkool rookworst'],
+    ['zuurkool', 'Prima Zuurkool met spek'],
+    ['zuurkool', 'Verstegen Mix voor Stamppot Zuurkool 10 g'],
+    ['bruine-bonen', 'Unox Stevige bruine bonensoep'],
+    ['bruine-bonen', 'BOON Bruine bonen in stoof'],
+    ['bruine-bonen', 'Hak Gedroogde bruine bonen'],
+    ['zalm', 'AH Warmgerookte zalmfilet'],
+    ['zalm', 'PLUS Zalmfilet op huid knoflook'],
+    ['zalm', 'Vivera Plantaardige Zalmfilet 2 Stuks 200 g'],
+    ['zalm', 'Pets Unlimited Zalmfilet strips'],
+    ['zalm', 'AH Zalmfilet à la minute'],
+    ['zalm', 'AH Biologisch Gerookte zalm'],
     ['rijst', 'Lassie Zilvervliesrijst kookbuiltjes'],
     ['feta', 'AH Feta blokjes in olie'],
     ['yoghurt', 'Campina Magere yoghurt aardbei'],
@@ -87,6 +124,20 @@ describe('verpakkingen kiezen', () => {
     expect(paprika.map((c) => c[3])).toEqual([160, 480]);
     const bonen = findCandidates(INGREDIENT_BY_ID.kidneybonen, [p('Kidneybonen', 0.49, '400 g'), p('Kidneybonen 3-pack', 1.4, '3 x 400 g'), p('Kidneybonen gedroogd', 1.99, '500 g')], false);
     expect(bonen.map((c) => c[3])).toEqual([1, 3]);
+  });
+
+  it('telt een klein blik als een half blik en een grote pot als twee', () => {
+    const bonen = findCandidates(INGREDIENT_BY_ID['witte-bonen'], [p('Witte bonen klein', 0.89, '200 g'), p('Witte bonen', 0.89, '400 g'), p('Witte bonen pot', 1.59, '800 g')], false);
+    expect(bonen.map((c) => [c[0], c[3]])).toEqual([['Witte bonen klein', 0.5], ['Witte bonen', 1], ['Witte bonen pot', 2]]);
+    const twee = findCandidates(INGREDIENT_BY_ID.kikkererwten, [p('Kikkererwten 2-pack', 1.5, '2 x 200 g')], false);
+    expect(twee.map((c) => c[3])).toEqual([1]);
+  });
+
+  it('neemt kleine verpakkingen vlees en vis mee, want twee daarvan zijn ook een maaltijd', () => {
+    const kip = findCandidates(INGREDIENT_BY_ID.kipdrumsticks, [p('Biologisch PLUS Kipdrumsticks 2 stuks', 2.13, 'Per 250 gram')], false);
+    expect(kip.map((c) => c[3])).toEqual([250]);
+    const zalm = findCandidates(INGREDIENT_BY_ID.zalm, [p('Jumbo Wilde Zalmfilet 2 x 125 g', 3.19, '2 x 125 g'), p('AH Biologisch Zalmfilet op huid', 5.53, 'ca. 175 g')], true);
+    expect(zalm.map((c) => [c[3], c[4]])).toEqual([[250, 0], [175, 1]]);
   });
 
   it('gaat bij los verkochte groente zonder maat uit van één stuk', () => {

@@ -29,6 +29,10 @@ export interface Rule {
   skip?: number[];
   /** Voor blikken en potten die we per stuk tellen: toegestaan gewicht per blik in gram. */
   can?: [number, number];
+  /** Gewicht van een klein blik, dat als een half blik telt. */
+  canHalf?: [number, number];
+  /** Gewicht van een grote pot, die als twee blikken telt. */
+  canDouble?: [number, number];
   /** Geloofwaardige prijs per kilo, liter of stuk. Alles daarbuiten is een verkeerde match. */
   ppu: [number, number];
 }
@@ -58,6 +62,12 @@ const produce = (
   id: string, name: string, keeps: Keeps, rule: Rule,
   extra: Partial<Ingredient> = {},
 ): Ingredient => ({ id, name, unit: 'g', aisle: 'groente', kind: 'groente', keeps, match: rule, ...extra });
+
+/**
+ * Recepten rekenen met een gewoon blik of pot peulvruchten van ongeveer 400 gram.
+ * Een klein blik van 200 gram telt als half, een grote pot van 700 gram als twee.
+ */
+const PULSES = { can: [290, 480], canHalf: [150, 235], canDouble: [600, 850] } satisfies Partial<Rule>;
 
 const can = (id: string, name: string, kind: Kind, rule: Rule, extra: Partial<Ingredient> = {}): Ingredient => ({
   id, name, unit: 'st', aisle: 'houdbaar', kind, keeps: 'lang',
@@ -118,7 +128,7 @@ export const INGREDIENTS: Ingredient[] = [
     size: [300, 1000], skip: [340, 355, 370, 660, 680, 720], ppu: [1.5, 9],
   }),
   produce('champignons', 'champignons', 'dagen', {
-    core: /^((witte |kastanje )?champignons( wit| fijn| middel| grof)?|kastanjechampignons)$/,
+    core: /^(paddenstoelen )?((witte |kastanje )?champignons( wit| fijn| middel| grof)?|kastanjechampignons)$/,
     size: [200, 600], ppu: [2.5, 12],
   }),
   produce('tomaten', 'tomaten', 'week', {
@@ -133,10 +143,6 @@ export const INGREDIENTS: Ingredient[] = [
     core: /^((oranje|hokkaido|fles|butternut) pompoen|pompoen( oranje| hokkaido| butternut)?|flespompoen|butternut|pompoenblokjes|pompoen blokjes|flespompoen blokjes|stukjes pompoen|pompoen stukjes)$/,
     size: [350, 2000], ppu: [0.8, 9],
   }, { piece: { g: 1000, one: 'pompoen', many: 'pompoenen' } }),
-  produce('zoete-aardappel', 'zoete aardappel', 'lang', {
-    core: /^(zoete aardappel|zoete aardappelen|zoete aardappels|bataat|zoete aardappelblokjes|zoete aardappel blokjes)$/,
-    size: [300, 1500], ppu: [1.5, 7],
-  }, { kind: 'aardappel', piece: { g: 300, one: 'zoete aardappel', many: 'zoete aardappelen' } }),
   produce('aardappelen', 'aardappelen', 'lang', {
     any: /\b(aardappelen|aardappels)\b/,
     not: /\b(zoete|krieltjes|kriel|gebakken|gesneden|schijfjes|partjes|blokjes|puree|kroketjes|rosti|frites|friet|gratin|voorgekookt\w*|gekookte?|geschilde?|meel|zetmeel|wedges|roseval|truffel|rooster|ovenaardappel\w*|bakaardappel\w*|grillaardappel\w*|snack|opperdoezer|kruiden|spek|met|pof\w*|mini|kleine)\b/,
@@ -150,10 +156,15 @@ export const INGREDIENTS: Ingredient[] = [
     prefer: /\b(gekookte?|voorgekookte?|gestoomde?)\b/,
     size: [450, 550], ppu: [1.2, 6],
   }),
-  produce('kool', 'spitskool', 'week', {
+  produce('kool', 'spitskool of witte kool', 'week', {
     core: /^((groene )?spitskool( groen)?|witte kool|wittekool)$/,
     size: [500, 2000], ppu: [0.7, 5],
   }, { piece: { g: 800, one: 'spitskool', many: 'spitskolen' } }),
+  produce('zuurkool', 'zuurkool', 'lang', {
+    any: /\b(zuurkool|wijnzuurkool|kruidenzuurkool)\b/,
+    not: /\b(spek|rookworst|worst|stukje|mix|ovenschotel|creme|ananas|ham|vlees|bigos|gember|kurkuma|biet|kerrie)\b/,
+    size: [450, 1000], ppu: [1, 5],
+  }),
   produce('citroen', 'citroen', 'week', {
     core: /^(onbespoten |grote )?(citroenen|citroen)( onbespoten)?$/,
     size: [1, 8], ppu: [0.25, 1.2],
@@ -170,18 +181,10 @@ export const INGREDIENTS: Ingredient[] = [
     count: { one: 'blik tomatenblokjes', many: 'blikken tomatenblokjes' },
     show: { g: 400, one: 'blik tomatenblokjes', many: 'blikken tomatenblokjes' },
     match: {
-      any: /\b(tomatenblokjes|tomaten blokjes|tomatenstukjes|tomaatblokjes|polpa)\b/,
+      // Gepelde tomaten doen hetzelfde werk: je prakt ze fijn in de pan.
+      any: /\b(tomatenblokjes|tomaten blokjes|tomatenstukjes|tomaatblokjes|polpa|gepelde tomaten|tomaten gepelde?|pomodori pelati)\b/,
       not: /\b(basilicum|knoflook|ui|uien|kruiden|oregano|chili|pikant\w*|olijf\w*|gegrild\w*|paprika|peper|gekruid|wijn|zongedroogde?|passata|ketchup|fijne tomatenblokjes met)\b/,
       size: [380, 500], ppu: [0.9, 4],
-    },
-  },
-  {
-    id: 'tomatenpuree', name: 'tomatenpuree', unit: 'g', aisle: 'houdbaar', kind: 'overig', keeps: 'lang',
-    show: { g: 70, one: 'blikje tomatenpuree', many: 'blikjes tomatenpuree' },
-    match: {
-      any: /\b(tomatenpuree|tomaten puree)\b/,
-      not: /\b(knoflook|basilicum|kruiden|gekruid\w*|ketchup|tube)\b/,
-      size: [60, 250], ppu: [1.5, 12],
     },
   },
   {
@@ -200,22 +203,27 @@ export const INGREDIENTS: Ingredient[] = [
   can('kidneybonen', 'kidneybonen', 'peulvrucht', {
     any: /\b(kidneybonen|kidney bonen|kidney boon|kidney beans)\b/,
     not: /\b(chili|chilisaus|mix|bonenmix|gedroogde?|mexicaanse|taco|burrito|con carne|sin carne|kruiden|in chilisaus)\b/,
-    can: [200, 480], ppu: [0.45, 2.5],
+    ...PULSES, ppu: [0.45, 3.2],
   }, { gPerSt: 240 }),
   can('kikkererwten', 'kikkererwten', 'peulvrucht', {
     any: /\b(kikkererwten|kikkererwt|kikker erwten|chickpeas|kekers)\b/,
     not: /\b(gedroogde?|meel|penne|fusilli|spaghetti|falafel|curry|geroosterde?|snack|rijst|couscous|tajine|masala|mix|kruiden|puff\w*|wafels|crackers|bloem|tempeh|balletjes|gekruide?|pasta)\b/,
-    can: [200, 480], ppu: [0.45, 2.5],
+    ...PULSES, ppu: [0.45, 3.2],
   }, { gPerSt: 240 }),
   can('witte-bonen', 'witte bonen', 'peulvrucht', {
     any: /\b(witte bonen|cannellini\w*|reuzenbonen)\b/,
     not: /\b(tomatensaus|chili|gedroogde?|mix|met|heinz|bonensoep)\b/,
-    can: [200, 480], ppu: [0.45, 2.5],
+    ...PULSES, ppu: [0.45, 3.2],
   }, { gPerSt: 240 }),
+  can('bruine-bonen', 'bruine bonen', 'peulvrucht', {
+    any: /\bbruine bonen\b/,
+    not: /\b(stoof|gedroogde?|tomatensaus|chili|ham|rund|aardappel|spek|stroop)\b/,
+    ...PULSES, ppu: [0.45, 3.2],
+  }, { count: { one: 'blik of pot bruine bonen', many: 'blikken of potten bruine bonen' }, gPerSt: 240 }),
   can('linzen', 'linzen', 'peulvrucht', {
     any: /\blinzen\b/,
     not: /\b(rode|gele|oranje|gedroogde?|curry|dahl|dal|penne|fusilli|spaghetti|pasta|wafels|mix|balletjes|bolognese|meel|masala|ragout|stoof\w*|gekiemde?|met)\b/,
-    can: [200, 480], ppu: [0.45, 2.5],
+    ...PULSES, ppu: [0.45, 3.2],
   }, { count: { one: 'blik of pot linzen', many: 'blikken of potten linzen' }, gPerSt: 240 }),
   {
     id: 'rode-linzen', name: 'rode linzen', unit: 'g', aisle: 'houdbaar', kind: 'peulvrucht', keeps: 'lang',
@@ -226,19 +234,12 @@ export const INGREDIENTS: Ingredient[] = [
     },
   },
   {
-    id: 'spaghetti', name: 'volkoren spaghetti', unit: 'g', aisle: 'houdbaar', kind: 'graan', keeps: 'lang', wholegrain: true,
+    // Eén soort voor alle pastagerechten: zo maak je met twee recepten samen één pak op.
+    id: 'pasta', name: 'volkoren pasta', unit: 'g', aisle: 'houdbaar', kind: 'graan', keeps: 'lang', wholegrain: true,
     match: {
-      any: /\bspaghetti\b/, all: /\bvolkoren\b/,
-      not: /\b(half|bolognese|carbonara|kruiden|mix|glutenvrij\w*|linzen|kikkererwten|courgette|groente|napoletana|arrabbiata|tonijn|aglio|spelt)\b/,
-      size: [400, 1000], ppu: [1, 6],
-    },
-  },
-  {
-    id: 'penne', name: 'volkoren penne', unit: 'g', aisle: 'houdbaar', kind: 'graan', keeps: 'lang', wholegrain: true,
-    match: {
-      any: /\b(penne|fusilli|macaroni|elleboogjes|rigate)\b/, all: /\bvolkoren\b/,
-      not: /\b(half|bolognese|carbonara|kruiden|mix|glutenvrij\w*|linzen|kikkererwten|courgette|groente|napoletana|arrabbiata|tonijn|spelt|kaas|ham)\b/,
-      size: [400, 1000], ppu: [1, 6],
+      any: /\b(penne|fusilli|macaroni|elleboogjes|rigate|rigatoni|spaghetti)\b/, all: /\bvolkoren\b/,
+      not: /\b(half|bolognese|carbonara|kruiden|mix|glutenvrij\w*|linzen|kikkererwten|courgette|groente|napoletana|arrabbiata|tonijn|aglio|spelt|kaas|ham|tomaat|wortel|mlt)\b/,
+      size: [400, 1000], ppu: [0.8, 6],
     },
   },
   {
@@ -278,19 +279,19 @@ export const INGREDIENTS: Ingredient[] = [
     },
   },
   {
-    id: 'geraspte-kaas', name: 'geraspte kaas', unit: 'g', aisle: 'zuivel', kind: 'zuivel', keeps: 'week',
-    match: {
-      any: /\bgerasp\w*\b/, all: /\b(kaas|gouda|goudse|belegen|jong|mild|pittig)\b/,
-      not: /\b(mozzarella|parmezaan\w*|parmigiano|grana|pecorino|emmentaler|cheddar|geiten\w*|pizza\w*|gratin\w*|pasta\w*|lasagne|tosti|mix|vegan|plantaardig\w*|wortel\w*|kokos|chocola\w*|appel|rauwkost|knolselderij|oude?|oud|tex|nacho\w*|taco|komijn|italiaanse?|mexicaanse?|bieten|snippers|parrano|ovengratin|speciaal)\b/,
-      size: [130, 500], ppu: [5, 18],
-    },
-  },
-  {
     id: 'yoghurt', name: 'yoghurt', unit: 'ml', aisle: 'zuivel', kind: 'zuivel', keeps: 'week',
     match: {
       any: /\byoghurt\b/, all: /\b(magere?|halfvolle?|volle?|griekse?|naturel|turkse?|bulgaarse?|boeren)\b/,
       not: /\b(vanille|aardbei\w*|fruit|perzik|kers\w*|framboos|frambozen|bosvruchten|bosbes\w*|mango|kokos|stracciatella|honing|muesli|toetje|soja|plantaardig\w*|skyr|kwark|kinder|limoen|citroen|peer|appel|banaan|walnoot|noten|granola|cruesli|pure|chocola\w*|karamel|knoflook|tzatziki|passie\w*|abrikoos|ananas|bes|bessen|lemon|mokka|koffie|hazelnoot|pistache|duo|mix|rabarber|sinaasappel|geit\w*|schapen\w*|lactosevrij\w*|met|zero)\b/,
       size: [450, 1000], ppu: [0.7, 4.5],
+    },
+  },
+  {
+    id: 'tofu', name: 'tofu', unit: 'g', aisle: 'zuivel', kind: 'peulvrucht', keeps: 'week',
+    match: {
+      any: /\b(tofu|tahoe)\b/,
+      not: /\b(gerookte?|rooksmaak|zachte?|zijden|silken|gemarineerde?|gekruide?|reepjes|blokjes|style|gyoza|kimbap|crunchy|fried|vleesvervanger)\b/,
+      size: [250, 1000], ppu: [2.5, 12],
     },
   },
 
@@ -316,7 +317,15 @@ export const INGREDIENTS: Ingredient[] = [
     match: {
       any: /\b(drumsticks|drumstick|kipdrumsticks|kippenbouten|kippenpoten|kipbouten)\b/,
       not: /\b(gemarineerd\w*|gekruid\w*|kruiden|bbq|piri|ketjap|sate|hot|spicy|gegaard\w*|gebraden|gegrild\w*|gerookt\w*|krokant\w*|gepaneerd\w*|wings|honing|sweet|chili|tandoori|knoflook|paprika|japanse|oosterse|diepvries|mini|hapjes|met)\b/,
-      size: [350, 2000], ppu: [2.5, 14],
+      size: [220, 2000], ppu: [2.5, 14],
+    },
+  },
+  {
+    id: 'zalm', name: 'zalmfilet', unit: 'g', aisle: 'vlees-vis', kind: 'vis', keeps: 'dagen',
+    match: {
+      any: /\b(zalmfilet|zalmfilets|zalm filet|zalmmoot|zalmmoten)\b/,
+      not: /\b(gerookte?|warmgerookte?|koudgerookte?|gemarineerde?|gekruide?|kruiden\w*|limoen|dille|knoflook|citroen|peper|bbq|teriyaki|pesto|korst|spinazie|roomkaas|papillot|strips|blokjes|plantaardig\w*|plant|minute|pets|rosewood|sashimi|carpaccio|tartaar|spies\w*|wellington|bladerdeeg)\b/,
+      size: [110, 1200], ppu: [10, 45],
     },
   },
   can('tonijn', 'tonijn', 'vis', {

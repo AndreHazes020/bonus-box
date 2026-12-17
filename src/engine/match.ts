@@ -14,7 +14,7 @@ export interface RawProduct {
 export type Candidate = [name: string, link: string, price: number, qty: number, bio: 0 | 1];
 
 // Kant-en-klaar, sauzen, snacks en dierenvoer zijn nooit het losse ingrediënt dat we zoeken.
-const JUNK = /\b(chips|saus|soep|sap|smoothie|baby\w*|maaltijd\w*|salade|stamppot|schotel|pizza|quiche|taart|koek|snoep|drink\w*|thee|ijs|hond\w*|kat|katten\w*|olvarit|bonbebe|hipp|gerber|nutrilon|maanden|mnd|kruidenmix|spread|hummus|pesto|dressing|burgers?|schnitzel|nuggets|loempia|wraps?|sandwich|broodje|tosti|wokgroente|roerbak\w*|verspakket|pakket|proteine|protein)\b/;
+const JUNK = /\b(chips|\w*saus|\w*soep|sap|smoothie|baby\w*|maaltijd\w*|salade|stamppot|schotel|pizza|quiche|taart|koek|snoep|drink\w*|thee|ijs|hond\w*|kat|katten\w*|olvarit|bonbebe|hipp|gerber|nutrilon|maanden|mnd|kruidenmix|spread|hummus|pesto|dressing|burgers?|schnitzel|nuggets|loempia|wraps?|sandwich|broodje|tosti|wokgroente|roerbak\w*|verspakket|pakket|proteine|protein)\b/;
 
 /** Past dit (genormaliseerde) product bij het ingrediënt? */
 export function matches(ing: Ingredient, normName: string): boolean {
@@ -26,6 +26,9 @@ export function matches(ing: Ingredient, normName: string): boolean {
   if (rule.not && rule.not.test(normName)) return false;
   return true;
 }
+
+const within = (range: [number, number] | undefined, value: number): boolean =>
+  range !== undefined && value >= range[0] && value <= range[1];
 
 /** Inhoud van een verpakking in de eenheid van het ingrediënt, of null als die niet past. */
 export function quantityFor(ing: Ingredient, size: Size | null): number | null {
@@ -40,7 +43,8 @@ export function quantityFor(ing: Ingredient, size: Size | null): number | null {
       const weight = size.g ?? size.ml;
       if (weight === undefined) return null;
       const each = weight / mult;
-      return each >= rule.can[0] && each <= rule.can[1] ? mult : null;
+      const cans = within(rule.can, each) ? 1 : within(rule.canHalf, each) ? 0.5 : within(rule.canDouble, each) ? 2 : 0;
+      return cans ? cans * mult : null;
     }
     qty = size.st ?? (ing.piece && size.g !== undefined ? Math.max(1, Math.round(size.g / ing.piece.g)) : undefined);
     perUnit = qty;

@@ -5,6 +5,11 @@ export function euro(amount: number): string {
   return `€\u00a0${amount.toFixed(2).replace('.', ',')}`;
 }
 
+/** € 6: een bedrag bij benadering, in hele euro's */
+export function roughEuro(amount: number): string {
+  return `€\u00a0${Math.round(amount)}`;
+}
+
 const dutch = (n: number, digits = 1): string => {
   const fixed = n.toFixed(digits).replace('.', ',');
   return fixed.replace(/,0+$/, '');
@@ -47,6 +52,17 @@ export function amountLabel(ing: Ingredient, amount: number): string {
 /** 5 → "5 avonden", 1 → "1 avond" */
 export function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
+}
+
+/** "Albert Heijn", "Albert Heijn en Jumbo", "Albert Heijn, Jumbo en PLUS" */
+export function list(items: readonly string[]): string {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} en ${items[items.length - 1]}`;
+}
+
+/** Hoeveel van een bon biologisch is: "alles biologisch", of anders eerlijk geteld. */
+export function organicLabel(bill: { bioLines: number; lineCount: number }): string {
+  return bill.bioLines === bill.lineCount ? 'alles biologisch' : `${bill.bioLines} van ${bill.lineCount} biologisch`;
 }
 
 /** 2026-12-17 → "17 december" */

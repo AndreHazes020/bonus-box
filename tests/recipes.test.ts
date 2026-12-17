@@ -8,6 +8,7 @@ const MAX_MEAT_PER_PERSON = 125;
 const MAX_FISH_PER_PERSON = 150;
 const MAX_CHEESE_PER_PERSON = 60;
 const FRESH_MEAT = ['rundergehakt', 'kipdijfilet', 'kipdrumsticks'];
+const CHEESE = ['feta'];
 
 const perPerson = (id: string, qty: number): number => {
   const ing = INGREDIENT_BY_ID[id];
@@ -55,7 +56,7 @@ describe('de receptenset', () => {
         }
         expect(sum(['vlees'])).toBeLessThanOrEqual(MAX_MEAT_PER_PERSON);
         expect(sum(['vis'])).toBeLessThanOrEqual(MAX_FISH_PER_PERSON);
-        const cheese = recipe.ingredients.reduce((t, [id, qty]) => (id === 'feta' || id === 'geraspte-kaas' ? t + qty / SERVES : t), 0);
+        const cheese = recipe.ingredients.reduce((t, [id, qty]) => (CHEESE.includes(id) ? t + qty / SERVES : t), 0);
         expect(cheese).toBeLessThanOrEqual(MAX_CHEESE_PER_PERSON);
       });
 

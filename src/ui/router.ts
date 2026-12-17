@@ -38,6 +38,16 @@ export function go(path: string, query = '', replace = false): void {
   }
 }
 
+/**
+ * Werkt de link van een pagina bij zonder stap in de geschiedenis, bijvoorbeeld om de gekozen
+ * recepten erin te zetten. Ben je intussen al doorgeklikt, dan gebeurt er niets: anders
+ * zou je teruggestuurd worden naar de pagina die je net verliet.
+ */
+export function amend(path: string, from: string, to: string): void {
+  const now = parse(location.hash);
+  if (now.path === path && now.query === from) go(path, to, true);
+}
+
 /** Terug naar de vorige pagina van de site, of naar `fallback` als je hier rechtstreeks binnenkwam. */
 export function back(fallback: string): void {
   if (depth > 0) history.back();

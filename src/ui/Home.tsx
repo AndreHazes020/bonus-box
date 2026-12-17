@@ -3,27 +3,36 @@ import { BRAND } from '../brand';
 import { PRICES } from '../data/prices';
 import { RECIPE_BY_ID, RECIPES } from '../data/recipes';
 import { STORE_BY_ID } from '../data/stores';
-import { dayLabel, euro, plural, priceDay } from '../engine/format';
+import { EXAMPLE_STATES } from '../engine/example';
+import { dayLabel, euro, organicLabel, plural, priceDay, roughEuro } from '../engine/format';
 import { compare } from '../engine/price';
-import { DEFAULT_STATE, encodeState } from '../engine/state';
-import { DIET_LABEL, PriceTag } from './bits';
+import { encodeState } from '../engine/state';
+import { PriceTag } from './bits';
 import { example } from './example';
 import { href, scrollToId } from './router';
 
-/** De voorbeeldbox op de homepage: echt uitgerekend met de laatste prijzen. */
+/** De voorbeeldboxen op de homepage: echt uitgerekend met de laatste prijzen. */
 function useExample() {
   return useMemo(() => {
-    const prefs = DEFAULT_STATE;
-    const { organic: recipeIds, plain: plainIds } = example();
-    const organic = compare(recipeIds, prefs.persons, true, prefs.stores, PRICES);
-    const plain = compare(plainIds, prefs.persons, false, prefs.stores, PRICES);
-    const perMeal = (total: number, meals: number): number => total / (prefs.persons * Math.max(1, meals));
+    const prefs = EXAMPLE_STATES.organic;
+    const ids = example();
+    const best = (key: keyof typeof EXAMPLE_STATES) => {
+      const wishes = EXAMPLE_STATES[key];
+      return compare(ids[key], wishes.persons, wishes.organic, wishes.stores, PRICES).best;
+    };
+    const perMeal = (total: number | undefined, meals: number): number | null =>
+      total === undefined ? null : total / (prefs.persons * Math.max(1, meals));
+    const organic = compare(ids.organic, prefs.persons, true, prefs.stores, PRICES);
+    const mixed = best('mixed');
+    const plain = best('plain');
     return {
       prefs,
-      recipeIds,
+      recipeIds: ids.organic,
       organic,
-      organicPerMeal: organic.best ? perMeal(organic.best.total, recipeIds.length) : null,
-      plainPerMeal: plain.best ? perMeal(plain.best.total, plainIds.length) : null,
+      organicPerMeal: perMeal(organic.best?.total, ids.organic.length),
+      mixedPerMeal: perMeal(mixed?.total, ids.mixed.length),
+      /** Wat de standaardbox minder kost als je biologisch uitzet. */
+      plainSaves: organic.best && plain ? organic.best.total - plain.total : null,
     };
   }, []);
 }
@@ -37,10 +46,10 @@ export function Home() {
     <>
       <section class="hero">
         <div class="hero__text">
-          <h1>Een week gezond avondeten, bij de goedkoopste supermarkt</h1>
+          <h1>Een week biologisch avondeten, zo goedkoop mogelijk</h1>
           <p class="lead">
-            Kies voor hoeveel mensen je kookt en wat je lekker vindt. Wij zoeken uit bij welke supermarkt je boodschappen
-            het minst kosten, biologisch als je dat wilt.
+            Kies voor hoeveel mensen je kookt en wat je lekker vindt. Wij kiezen gezonde recepten waarvan elk product
+            biologisch is, en rekenen uit bij welke supermarkt je boodschappen het minst kosten.
           </p>
           <div class="hero__actions">
             <a class="btn" href={href('/box')}>Stel je weekbox samen</a>
@@ -55,14 +64,14 @@ export function Home() {
               <header class="receipt__head">
                 <strong>{BRAND}</strong>
                 <span>Voorbeeld met de prijzen van {dayLabel(PRICES.date)}</span>
-                <span>{plural(box.recipeIds.length, 'avond', 'avonden')} voor {box.prefs.persons} personen, biologisch</span>
+                <span>{plural(box.recipeIds.length, 'avond', 'avonden')} voor {box.prefs.persons} personen, {organicLabel(best)}</span>
               </header>
               <ul class="receipt__rows">
                 {box.recipeIds.map((id) => (
                   <li key={id}>
                     <span>{RECIPE_BY_ID[id].title}</span>
                     <i aria-hidden="true" />
-                    <span class="receipt__note">{DIET_LABEL[RECIPE_BY_ID[id].diet].toLowerCase()}</span>
+                    <span class="receipt__note">{RECIPE_BY_ID[id].minutes} min</span>
                   </li>
                 ))}
               </ul>
@@ -71,7 +80,7 @@ export function Home() {
                   <li key={basket.storeId} class={basket === best ? 'is-best' : undefined}>
                     <span>
                       {STORE_BY_ID[basket.storeId].name}
-                      <small>{basket.bioLines} van {basket.lines.length} biologisch</small>
+                      <small>{organicLabel(basket)}</small>
                     </span>
                     <i aria-hidden="true" />
                     <span class="receipt__amount">{euro(basket.total)}</span>
@@ -114,13 +123,13 @@ export function Home() {
         <a class="btn" href={href('/box')}>Stel je weekbox samen</a>
       </section>
 
-      {box.organicPerMeal !== null && box.plainPerMeal !== null && (
+      {box.organicPerMeal !== null && box.mixedPerMeal !== null && (
         <section class="band band--plain">
           <h2>Dit kost een maaltijd</h2>
-          <p>Per persoon, per avondmaaltijd.</p>
+          <p>Per persoon, per avondmaaltijd. Alles biologisch.</p>
           <div class="tags">
-            <PriceTag big amount={box.organicPerMeal} label="biologisch" />
-            <PriceTag big amount={box.plainPerMeal} label="niet biologisch" />
+            <PriceTag big amount={box.organicPerMeal} label="vega" />
+            <PriceTag big amount={box.mixedPerMeal} label="met vlees en vis" />
           </div>
           <p class="hint">
             Uitgerekend voor {plural(box.recipeIds.length, 'avond', 'avonden')} en {box.prefs.persons} personen,
@@ -135,7 +144,7 @@ export function Home() {
         <ul class="checks">
           <li>Minstens 250 gram groente per persoon</li>
           <li>Volkoren pasta, zilvervliesrijst en volkoren couscous</li>
-          <li>Eiwit uit peulvruchten, eieren, vis of een klein stuk vers vlees</li>
+          <li>Eiwit uit bonen, linzen, tofu, eieren, vis of een klein stuk vers vlees</li>
           <li>Geen worst, spek of andere bewerkte vleeswaren</li>
           <li>Zelf koken met verse, onbewerkte producten</li>
         </ul>
@@ -151,11 +160,15 @@ export function Home() {
           </div>
           <div>
             <dt>De goedkoopste winkel</dt>
-            <dd>Dezelfde boodschappen schelen per supermarkt zo een paar euro. Wij rekenen uit waar jouw week het minst kost.</dd>
+            <dd>Dezelfde biologische boodschappen schelen per supermarkt zo een paar euro. Wij rekenen uit waar jouw week het minst kost.</dd>
           </div>
           <div>
-            <dt>Biologisch waar het betaalbaar is</dt>
-            <dd>Biologische bonen, pasta en wortels kosten weinig meer dan gewone. Die staan dus vaak in je box.</dd>
+            <dt>Biologisch dat weinig kost</dt>
+            <dd>Wortels, uien, kool, bonen, linzen en volkoren pasta zijn ook biologisch goedkoop. Daar koken we vooral mee.</dd>
+          </div>
+          <div>
+            <dt>Vega als basis</dt>
+            <dd>Biologisch vlees en biologische vis zijn duur. Kies je ze erbij, dan krijg je van elk minstens één gerecht per week, met een klein stuk vlees of vis.</dd>
           </div>
           <div>
             <dt>Geen tussenpersoon</dt>
@@ -185,10 +198,22 @@ export function Home() {
             <p>Picnic laat zijn prijzen alleen zien in de app, nadat je bent ingelogd. Daardoor kunnen we Picnic nu niet meerekenen.</p>
           </details>
           <details>
-            <summary>Is alles biologisch?</summary>
+            <summary>Is echt alles biologisch?</summary>
             <p>
-              Jij kiest. Staat biologisch aan, dan pakken we het biologische product als de winkel dat heeft.
-              Vis is bijna nooit biologisch te koop. Dat zie je dan op je lijst.
+              Ja, zolang biologisch aan staat. We kiezen dan alleen recepten waarvan de supermarkt elk product biologisch
+              verkoopt. Tonijn en witvis zijn bijvoorbeeld niet biologisch te koop, dus die zitten niet in je box.
+              Op je lijst staat bij elk product dat het biologisch is. Wat je zelf in huis hebt, zoals olie, zout en
+              kruiden, kies je zelf.
+            </p>
+          </details>
+          <details>
+            <summary>Kan het nog goedkoper?</summary>
+            <p>
+              Vega is het goedkoopst. Kook je voor meer mensen of meer avonden, dan gaan pakken beter op en daalt de
+              prijs per maaltijd.
+              {box.plainSaves !== null && box.plainSaves >= 0.5 && (
+                <> Zet je biologisch uit, dan kost de voorbeeldbox ongeveer {roughEuro(box.plainSaves)} minder.</>
+              )}
             </p>
           </details>
           <details>
