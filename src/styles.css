@@ -136,11 +136,6 @@ main:focus {
   white-space: nowrap;
 }
 
-.wordmark small {
-  font-size: 0.8em;
-  font-weight: 500;
-}
-
 .top__nav {
   display: flex;
   align-items: center;

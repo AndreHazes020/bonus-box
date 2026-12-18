@@ -25,7 +25,7 @@ export function App() {
       <a class="skip" href="#inhoud" onClick={(e) => { e.preventDefault(); document.getElementById('inhoud')?.focus(); }}>Naar de inhoud</a>
       <header class={`top${wide ? ' top--wide' : ''}`}>
         <a class="wordmark" href={href('/')} aria-label={`${BRAND}, naar de homepage`}>
-          <span>Prakkie</span> <small>voor een</small> <span>Prikkie</span>
+          {BRAND}
         </a>
         <nav class="top__nav" aria-label="Hoofdmenu">
           <a class="top__link" href={href('/recepten')}>Recepten</a>

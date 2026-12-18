@@ -1,4 +1,4 @@
-# Prakkie voor een Prikkie
+# PrikkiePrakkie
 
 Een week biologisch en gezond avondeten voor weinig geld. Je kiest voor hoeveel mensen je kookt, hoeveel avonden, vega of ook vlees en vis, hoe lang je wilt koken en hoeveel pannen je wilt afwassen. De site stelt een weekbox samen waarin elk product biologisch is, rekent uit bij welke supermarkt die het minst kost en geeft je een mandje of een boodschappenlijst.
 
@@ -95,4 +95,4 @@ GitHub kan een dagelijkse Action uitzetten als er 60 dagen niets in de repositor
 
 ## Niet verbonden aan een supermarkt
 
-Prakkie voor een Prikkie is niet verbonden aan Albert Heijn, Jumbo, PLUS of een andere supermarkt. Je koopt en betaalt rechtstreeks bij de winkel.
+PrikkiePrakkie is niet verbonden aan Albert Heijn, Jumbo, PLUS of een andere supermarkt. Je koopt en betaalt rechtstreeks bij de winkel.
