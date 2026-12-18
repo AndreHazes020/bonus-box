@@ -80,6 +80,20 @@ export function stepText(text: string, persons: number): string {
   });
 }
 
+/**
+ * Een recepttitel in twee regels: het gerecht en wat erbij komt. "Shakshuka met witte bonen"
+ * wordt "Shakshuka" en "met witte bonen". Zo lees je in een lijst snel wat je eet.
+ */
+export function titleParts(title: string): [string, string] {
+  const colon = title.indexOf(': ');
+  if (colon > 0) return [title.slice(0, colon + 1), title.slice(colon + 2)];
+  for (const word of [' met ', ' op ']) {
+    const at = title.indexOf(word);
+    if (at > 0) return [title.slice(0, at), title.slice(at + 1)];
+  }
+  return [title, ''];
+}
+
 /** 5 → "5 avonden", 1 → "1 avond" */
 export function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;

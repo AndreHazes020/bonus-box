@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { INGREDIENT_BY_ID, PANTRY_BY_ID } from '../src/data/ingredients';
-import { ageLabel, amountLabel, countLabel, dayLabel, euro, list, measure, organicLabel, pantryLabel, plural, priceDay, roughEuro, spoons, stepText } from '../src/engine/format';
+import { RECIPES } from '../src/data/recipes';
+import { ageLabel, amountLabel, countLabel, dayLabel, euro, list, measure, organicLabel, pantryLabel, plural, priceDay, roughEuro, spoons, stepText, titleParts } from '../src/engine/format';
 
 const ing = (id: string) => INGREDIENT_BY_ID[id];
 // Een harde spatie houdt getal en eenheid bij elkaar aan het eind van een regel.
@@ -171,5 +172,29 @@ describe('hoe oud de prijzen zijn', () => {
   it('zegt niets bij een datum die het niet begrijpt of die in de toekomst ligt', () => {
     expect(ageLabel('onzin', on('2026-12-17'))).toBe('');
     expect(ageLabel('2026-12-20', on('2026-12-17'))).toBe('');
+  });
+});
+
+describe('een recepttitel in twee regels', () => {
+  it('knipt voor het woord met', () => {
+    expect(titleParts('Shakshuka met witte bonen en platbrood uit de pan')).toEqual(['Shakshuka', 'met witte bonen en platbrood uit de pan']);
+    expect(titleParts('Kip uit de oven met honing-mosterd en wortel')).toEqual(['Kip uit de oven', 'met honing-mosterd en wortel']);
+  });
+  it('knipt na een dubbele punt', () => {
+    expect(titleParts('Mujadara: rijst met linzen en diepbruine ui')).toEqual(['Mujadara:', 'rijst met linzen en diepbruine ui']);
+  });
+  it('knipt voor het woord op als er geen met in staat', () => {
+    expect(titleParts('Geroosterde wortel op witte-bonencrème')).toEqual(['Geroosterde wortel', 'op witte-bonencrème']);
+  });
+  it('laat een titel zonder knip heel', () => {
+    expect(titleParts('Pompoensoep')).toEqual(['Pompoensoep', '']);
+  });
+  it('geeft van elk recept twee delen die samen weer de titel zijn, met een korte eerste regel', () => {
+    for (const recipe of RECIPES) {
+      const [main, rest] = titleParts(recipe.title);
+      expect(rest ? `${main} ${rest}` : main).toBe(recipe.title);
+      expect(main.length, recipe.title).toBeLessThanOrEqual(30);
+      expect(rest.length, recipe.title).toBeGreaterThan(0);
+    }
   });
 });

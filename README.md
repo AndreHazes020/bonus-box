@@ -43,7 +43,7 @@ De recepten staan in [`src/data/recipes.ts`](src/data/recipes.ts). Dat is het be
 - `pantry` is wat je uit de voorraadkast gebruikt, in theelepels. `el(1)` is één eetlepel, `ZP` is zout en peper naar smaak.
 - `steps` zijn stappen met een kopje. Hoeveelheden staan alleen in de lijsten, zodat ze meerekenen met het aantal personen. Water schrijf je in een stap als `{300 ml}`: dat rekent ook mee.
 - `oven: true` zet je erbij als de oven aan moet: dat staat dan bij het recept. De site gaat ervan uit dat iedereen een oven heeft. `tip` is een extra zin onder de stappen.
-- `dish` is het soort gerecht (pasta, kom, soep, stamppot, salade, bakplaat, koekenpan of wok).
+- `dish` is het soort gerecht (pasta, kom, soep, stamppot, salade, bakplaat, koekenpan of wok). Daar volgt het getekende bord uit: zie [Het getekende bord](#het-getekende-bord).
 
 `npm test` keurt elk recept. Een recept dat hier niet aan voldoet komt er niet in:
 
@@ -58,9 +58,19 @@ De recepten staan in [`src/data/recipes.ts`](src/data/recipes.ts). Dat is het be
 
 Verse kruiden, verse gember en brood staan niet in de recepten: die zijn bij de meeste supermarkten niet biologisch te koop. De smaak komt uit de voorraadkast en uit wat je zelf maakt, zoals zoetzure ui, yoghurtsaus en geroosterde pitten.
 
+## Het getekende bord
+
+De site gebruikt geen foto's. Bij elk recept tekent hij een bord, en dat bord volgt uit het recept zelf: `dish` bepaalt de vorm (een bord, een kom, een koekenpan, een bakplaat), de ingrediënten bepalen wat erop ligt. De regels staan in [`src/engine/look.ts`](src/engine/look.ts): de kleur van de saus, het graan, de drie groenten waar het meeste van in zit en wat er bovenop komt. [`src/ui/Prakkie.tsx`](src/ui/Prakkie.tsx) tekent het. Hetzelfde recept krijgt altijd hetzelfde bord.
+
+Voeg je een ingrediënt toe, zet het dan ook in `look.ts`: als stukje op het bord, als iets wat bovenop ligt, of als iets wat je niet ziet. `npm test` meldt het als er een ontbreekt.
+
+De icoontjes staan in [`src/ui/icons.tsx`](src/ui/icons.tsx), de kleuren en maten bovenaan [`src/styles.css`](src/styles.css).
+
 ## De voorraadkast
 
 Olie, zout, peper, bouillon, kruiden en smaakmakers zoals mosterd, azijn en sojasaus zitten niet in de prijs van de box: de meeste mensen hebben ze in huis, en je gebruikt er per week maar een beetje van. Ze staan in `PANTRY` in [`src/data/ingredients.ts`](src/data/ingredients.ts), als echte producten met een prijs bij elke winkel. De site rekent per box uit hoeveel je van elk nodig hebt.
+
+Wat je niet in huis hebt tik je bij je box aan. Het komt dan op je boodschappenlijst, in het mandje bij Albert Heijn en in het totaal, en de vergelijking tussen de winkels telt het mee. De prijs per maaltijd blijft die van de box. Je keuze staat in de link (`x=olie.kerrie`), zodat een gedeelde box dezelfde blijft.
 
 Kruiden, mosterd en sambal verkoopt geen van de supermarkten biologisch. Bij de voorraadkast staat daarom per product of het biologisch is. "Alles biologisch" gaat over de producten in de box.
 
@@ -100,8 +110,8 @@ De site is gebouwd met Vite, Preact en TypeScript.
 | Map | Wat er staat |
 | --- | --- |
 | `src/data/` | recepten, ingrediënten, winkels en de prijslijst |
-| `src/engine/` | de rekenregels: producten zoeken, bon optellen, week plannen |
-| `src/ui/` | de pagina's |
+| `src/engine/` | de rekenregels: producten zoeken, bon optellen, week plannen, het bord en de boodschappenlijst |
+| `src/ui/` | de pagina's, de icoontjes en het getekende bord |
 | `scripts/` | prijzen ophalen |
 | `tests/` | controles op recepten, prijzen en rekenregels |
 

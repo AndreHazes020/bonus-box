@@ -1,10 +1,12 @@
 import type { ComponentChildren } from 'preact';
-import type { Diet } from '../data/recipes';
+import type { Diet, Recipe } from '../data/recipes';
 import { STORE_BY_ID } from '../data/stores';
-import { list } from '../engine/format';
+import { list, titleParts } from '../engine/format';
 import type { Absent } from '../engine/plan';
+import { Icon, type IconName } from './icons';
 
 export const DIET_LABEL: Record<Diet, string> = { vega: 'Vega', vis: 'Vis', vlees: 'Vlees' };
+export const DIET_ICON: Record<Diet, IconName> = { vega: 'vega', vis: 'vis', vlees: 'vlees' };
 
 const DISH: Record<Diet, { none: string; dish: string }> = {
   vega: { none: 'geen vegetarisch gerecht', dish: 'vegetarisch gerecht' },
@@ -63,10 +65,13 @@ export function Stepper({ label, value, min, max, onChange }: {
 }
 
 /** Een knop die aan of uit staat, voor keuzes waar er meer van mogen. */
-export function Chip({ pressed, onToggle, children }: { pressed: boolean; onToggle: () => void; children: ComponentChildren }) {
+export function Chip({ pressed, onToggle, icon, children }: {
+  pressed: boolean; onToggle: () => void; icon?: IconName; children: ComponentChildren;
+}) {
   return (
     <button type="button" class="chip" aria-pressed={pressed} onClick={onToggle}>
-      {children}
+      {pressed ? <Icon name="vink" /> : icon && <Icon name={icon} />}
+      <span>{children}</span>
     </button>
   );
 }
@@ -94,26 +99,57 @@ export function Switch({ checked, onChange, label, hint }: {
 }) {
   return (
     <label class="switch">
-      <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange((e.currentTarget as HTMLInputElement).checked)} />
-      <span class="switch__track" aria-hidden="true" />
       <span class="switch__text">
         <span class="switch__label">{label}</span>
         {hint && <span class="switch__hint">{hint}</span>}
       </span>
+      <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange((e.currentTarget as HTMLInputElement).checked)} />
+      <span class="switch__track" aria-hidden="true" />
     </label>
   );
 }
 
-/** Kooktijd, pannen, oven en soort eten van een recept, in één regel. Met `plain` erbij: dit recept kan niet helemaal biologisch. */
-export function RecipeMeta({ minutes, pans, diet, oven, plain }: { minutes: number; pans: number; diet: Diet; oven?: boolean; plain?: boolean }) {
-  const panText = pans === 0 ? 'geen pan' : pans === 1 ? '1 pan' : `${pans} pannen`;
+/**
+ * Een recepttitel in twee regels: het gerecht vet, wat erbij komt eronder. Samen is het de hele titel.
+ * Een dubbele punt aan het eind van de eerste regel laten we op het scherm weg: de regelval zegt het al.
+ */
+export function RecipeTitle({ title }: { title: string }) {
+  const [main, rest] = titleParts(title);
+  const colon = main.endsWith(':');
   return (
-    <span class="meta">
-      <span class={`meta__diet meta__diet--${diet}`}>{DIET_LABEL[diet]}</span>
-      <span>{minutes} min</span>
-      <span>{panText}</span>
-      {oven && <span>oven</span>}
+    <>
+      <strong>{colon ? main.slice(0, -1) : main}{colon && <span class="sr">:</span>}</strong>
+      {rest && <> <span>{rest}</span></>}
+    </>
+  );
+}
+
+/**
+ * Kooktijd, pannen, oven en soort eten van een recept, met icoontjes. In een lijst (`tight`)
+ * staan alleen de icoontjes en de getallen; de woorden blijven er voor een schermlezer.
+ * Met `plain` erbij: dit recept kan niet helemaal biologisch.
+ */
+export function RecipeMeta({ recipe, plain, tight }: {
+  recipe: Pick<Recipe, 'minutes' | 'pans' | 'diet' | 'oven'>; plain?: boolean; tight?: boolean;
+}) {
+  const { minutes, pans, diet, oven } = recipe;
+  return (
+    <span class={`meta${tight ? ' meta--tight' : ''}`}>
+      <span class={`meta__diet meta__diet--${diet}`}><Icon name={DIET_ICON[diet]} /><span class="meta__word">{DIET_LABEL[diet]}</span></span>
+      <span class="meta__item"><Icon name="klok" />{minutes} min</span>
+      <span class="meta__item"><Icon name="pan" />{pans}<span class="meta__word">{pans === 1 ? ' pan' : ' pannen'}</span></span>
+      {oven && <span class="meta__item"><Icon name="oven" /><span class="meta__word">oven</span></span>}
       {plain && <span class="meta__plain">niet helemaal biologisch</span>}
     </span>
+  );
+}
+
+/** Een uitklapper voor wat niet iedereen hoeft te zien. */
+export function More({ summary, open, children }: { summary: ComponentChildren; open?: boolean; children: ComponentChildren }) {
+  return (
+    <details class="more" open={open}>
+      <summary><span>{summary}</span><Icon name="pijl" /></summary>
+      <div class="more__body">{children}</div>
+    </details>
   );
 }

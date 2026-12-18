@@ -4,7 +4,8 @@ import { RECIPES, RECIPE_BY_ID, SERVES, type Diet } from '../data/recipes';
 import { amountLabel, list, pantryLabel, plural, stepText } from '../engine/format';
 import { neverOrganic, organicSomewhere } from '../engine/plan';
 import { MAX_PERSONS } from '../engine/state';
-import { RecipeMeta, Stepper } from './bits';
+import { RecipeMeta, RecipeTitle, Stepper } from './bits';
+import { Prakkie } from './Prakkie';
 import { back, go, href } from './router';
 
 const GROUPS: { diet: Diet; title: string }[] = [
@@ -21,10 +22,7 @@ export function RecipeList() {
     <div class="page">
       <header class="page__head">
         <h1>Alle recepten</h1>
-        <p class="lead">
-          {RECIPES.length} recepten voor door de week. Allemaal met minstens 250 gram groente per persoon,
-          volkoren granen en zonder bewerkt vlees.
-        </p>
+        <p class="lead">{RECIPES.length} recepten, elk met minstens 250 gram groente per persoon.</p>
         {PLAIN.size > 0 && (
           <p class="hint">
             {plural(RECIPES.length - PLAIN.size, 'recept kan', 'recepten kunnen')} helemaal biologisch.
@@ -35,13 +33,14 @@ export function RecipeList() {
       {GROUPS.map((group) => (
         <section class="block" key={group.diet}>
           <h2>{group.title}</h2>
-          <ul class="menu">
+          <ul class="cards">
             {RECIPES.filter((r) => r.diet === group.diet).map((recipe) => (
-              <li key={recipe.id} class="menu__item">
-                <div>
-                  <a class="menu__title" href={href(`/recept/${recipe.id}`)}>{recipe.title}</a>
-                  <RecipeMeta minutes={recipe.minutes} pans={recipe.pans} diet={recipe.diet} oven={recipe.oven} plain={PLAIN.has(recipe.id)} />
-                </div>
+              <li key={recipe.id} class="menu__item card">
+                <a class="card__link" href={href(`/recept/${recipe.id}`)}>
+                  <Prakkie recipe={recipe} class="card__art" />
+                  <span class="menu__title"><RecipeTitle title={recipe.title} /></span>
+                </a>
+                <RecipeMeta recipe={recipe} tight plain={PLAIN.has(recipe.id)} />
               </li>
             ))}
           </ul>
@@ -72,9 +71,10 @@ export function RecipePage({ id, query }: { id: string; query: string }) {
     <article class="page recipe">
       <header class="page__head">
         <button type="button" class="back" onClick={() => back('/recepten')}>Terug</button>
+        <Prakkie recipe={recipe} class="recipe__art" />
         <h1>{recipe.title}</h1>
         <p class="lead">{recipe.intro}</p>
-        <RecipeMeta minutes={recipe.minutes} pans={recipe.pans} diet={recipe.diet} oven={recipe.oven} plain={PLAIN.has(id)} />
+        <RecipeMeta recipe={recipe} plain={PLAIN.has(id)} />
         {PLAIN.has(id) && (
           <p class="hint">
             {never.length ? `Niet biologisch te koop: ${list(never)}.` : 'Geen winkel verkoopt elk product voor dit recept biologisch.'}

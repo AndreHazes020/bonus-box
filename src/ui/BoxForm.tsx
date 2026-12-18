@@ -10,7 +10,8 @@ import {
   ALL_DIETS, ALL_STORES, DELIVERY_STORES, MAX_DINNERS, MAX_PERSONS, MINUTE_OPTIONS, PAN_OPTIONS, decodeState, encodeState,
   type BoxState, type Mode,
 } from '../engine/state';
-import { AbsentNotice, Chip, DIET_LABEL, Segmented, Stepper, Switch, chosenStores } from './bits';
+import { AbsentNotice, Chip, DIET_ICON, DIET_LABEL, Segmented, Stepper, Switch, chosenStores } from './bits';
+import { Icon } from './icons';
 import { example } from './example';
 import { go } from './router';
 
@@ -96,9 +97,9 @@ export function BoxForm({ query }: { query: string }) {
   const setMode = (mode: Mode): void => set({ mode, stores: storesFor(mode) });
 
   const dietHint = state.diets.length === 1
-    ? state.diets[0] === 'vega' ? 'Vega is het goedkoopst. Tik vis of vlees aan als je dat erbij wilt.' : 'Meer dan één mag. Met vega erbij wordt je box goedkoper.'
+    ? state.diets[0] === 'vega' ? 'Vega is het goedkoopst.' : 'Met vega erbij wordt je box goedkoper.'
     : state.dinners >= state.diets.length
-      ? 'Van elke soort die je kiest komt er minstens één gerecht in je box. De rest is wat het goedkoopst is, en dat is vaak vega.'
+      ? 'Van elke soort minstens één gerecht. De rest is wat het goedkoopst is.'
       : 'Voor zo weinig avonden kiezen we wat het goedkoopst is.';
 
   const about = difference === null || difference < 0.5 ? '' : roughEuro(difference);
@@ -122,23 +123,26 @@ export function BoxForm({ query }: { query: string }) {
     >
       <div class="form__fields">
         <h1>Stel je weekbox samen</h1>
-        <p class="lead">Een paar keuzes en je weet wat je eet en wat het kost.</p>
-
-        <fieldset class="field field--row">
-          <legend>Voor hoeveel personen kook je?</legend>
-          <Stepper label="Aantal personen" value={state.persons} min={1} max={MAX_PERSONS} onChange={(persons) => set({ persons })} />
-        </fieldset>
-
-        <fieldset class="field field--row">
-          <legend>Hoeveel avonden wil je eten?</legend>
-          <Stepper label="Aantal avonden" value={state.dinners} min={1} max={MAX_DINNERS} onChange={(dinners) => set({ dinners })} />
-        </fieldset>
 
         <fieldset class="field">
+          <legend>Voor wie kook je?</legend>
+          <div class="row">
+            <Icon name="personen" />
+            <span class="row__label">Personen</span>
+            <Stepper label="Aantal personen" value={state.persons} min={1} max={MAX_PERSONS} onChange={(persons) => set({ persons })} />
+          </div>
+          <div class="row">
+            <Icon name="avond" />
+            <span class="row__label">Avonden</span>
+            <Stepper label="Aantal avonden" value={state.dinners} min={1} max={MAX_DINNERS} onChange={(dinners) => set({ dinners })} />
+          </div>
+        </fieldset>
+
+        <fieldset class="field field--diet">
           <legend>Wat eet je?</legend>
           <div class="chips">
             {ALL_DIETS.map((diet) => (
-              <Chip key={diet} pressed={state.diets.includes(diet)} onToggle={() => toggleDiet(diet)}>{DIET_LABEL[diet]}</Chip>
+              <Chip key={diet} icon={DIET_ICON[diet]} pressed={state.diets.includes(diet)} onToggle={() => toggleDiet(diet)}>{DIET_LABEL[diet]}</Chip>
             ))}
           </div>
           <p class="hint">{dietHint}</p>
@@ -146,54 +150,53 @@ export function BoxForm({ query }: { query: string }) {
         </fieldset>
 
         <fieldset class="field">
-          <legend>Hoe lang wil je hooguit koken?</legend>
-          <Segmented
-            label="Kooktijd" value={state.maxMinutes}
-            options={MINUTE_OPTIONS.map((m) => ({ value: m, label: `${m} min` }))}
-            onChange={(maxMinutes) => set({ maxMinutes })}
-          />
+          <legend>Hoe kook je?</legend>
+          <div class="row row--stack">
+            <span class="row__label"><Icon name="klok" />Kooktijd, hooguit</span>
+            <Segmented
+              label="Kooktijd" value={state.maxMinutes}
+              options={MINUTE_OPTIONS.map((m) => ({ value: m, label: `${m} min` }))}
+              onChange={(maxMinutes) => set({ maxMinutes })}
+            />
+          </div>
+          <div class="row row--stack">
+            <span class="row__label"><Icon name="pan" />Afwas, hooguit</span>
+            <Segmented
+              label="Aantal pannen" value={state.maxPans}
+              options={PAN_OPTIONS.map((n) => ({ value: n, label: n === 1 ? '1 pan' : `${n} pannen` }))}
+              onChange={(maxPans) => set({ maxPans })}
+            />
+          </div>
         </fieldset>
 
-        <fieldset class="field">
-          <legend>Hoeveel pannen wil je hooguit afwassen?</legend>
-          <Segmented
-            label="Aantal pannen" value={state.maxPans}
-            options={PAN_OPTIONS.map((n) => ({ value: n, label: n === 1 ? '1 pan' : `${n} pannen` }))}
-            onChange={(maxPans) => set({ maxPans })}
-          />
-        </fieldset>
-
-        <fieldset class="field">
-          <legend>Biologisch?</legend>
+        <div class="field">
           <Switch
             checked={state.organic} onChange={(organic) => set({ organic })}
             label="Alles biologisch" hint={organicHint || undefined}
           />
-        </fieldset>
+        </div>
 
-        <fieldset class="field">
-          <legend>Laten bezorgen of zelf halen?</legend>
+        <fieldset class="field field--stores">
+          <legend>Bezorgen of halen?</legend>
           <div class="choices" role="radiogroup" aria-label="Bezorgen of halen">
             <button type="button" role="radio" class="choice" aria-checked={state.mode === 'bezorgen'} onClick={() => setMode('bezorgen')}>
+              <Icon name="bezorgen" />
               <strong>Laten bezorgen</strong>
-              <span>Je zet de boodschappen in je mandje bij de supermarkt en rekent daar af.</span>
+              <span>Je rekent af bij de supermarkt</span>
             </button>
             <button type="button" role="radio" class="choice" aria-checked={state.mode === 'halen'} onClick={() => setMode('halen')}>
+              <Icon name="halen" />
               <strong>Zelf halen</strong>
-              <span>Je krijgt een boodschappenlijst om af te vinken in de winkel.</span>
+              <span>Met een afvinklijst</span>
             </button>
           </div>
-          <p class="field__sub">Welke winkels doen mee?</p>
+          <p class="field__sub">Bij welke winkels?</p>
           <div class="chips">
             {storesOnOffer.map((id) => (
               <Chip key={id} pressed={state.stores.includes(id)} onToggle={() => toggleStore(id)}>{STORE_BY_ID[id].name}</Chip>
             ))}
           </div>
-          <p class="hint">
-            {state.mode === 'bezorgen'
-              ? 'Zet een winkel uit als die niet bij jou bezorgt. Bezorgkosten van de supermarkt komen er nog bij.'
-              : 'Laat aan staan wat bij jou in de buurt zit. Ga je naar een andere winkel, dan kun je de lijst zonder merken gebruiken.'}
-          </p>
+          {state.mode === 'bezorgen' && <p class="hint">Bezorgkosten van de supermarkt komen er nog bij.</p>}
         </fieldset>
 
         {meals < state.dinners && (
