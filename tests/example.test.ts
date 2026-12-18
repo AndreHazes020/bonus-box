@@ -37,7 +37,6 @@ describe('de boxen die we vooraf uitrekenen', () => {
     expect(exampleFor({ ...DEFAULT_STATE, organic: false }, example)).toBe(example.plain);
     expect(exampleFor({ ...DEFAULT_STATE, persons: 3 }, example)).toBeNull();
     expect(exampleFor({ ...DEFAULT_STATE, stores: ['ah'] }, example)).toBeNull();
-    expect(exampleFor({ ...DEFAULT_STATE, oven: false }, example)).toBeNull();
   });
 
   it('gebruiken we ook als je iets uit de voorraadkast toevoegt: de recepten blijven dezelfde', () => {

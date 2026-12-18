@@ -1,6 +1,6 @@
 # PrikkiePrakkie
 
-Een week biologisch en gezond avondeten voor weinig geld. Je kiest voor hoeveel mensen je kookt, hoeveel avonden, vega of ook vlees en vis, hoe lang je wilt koken, hoeveel pannen je wilt afwassen en of de oven aan mag. De site stelt een weekbox samen waarin elk product biologisch is, rekent uit bij welke supermarkt die het minst kost en geeft je een mandje of een boodschappenlijst.
+Een week biologisch en gezond avondeten voor weinig geld. Je kiest voor hoeveel mensen je kookt, hoeveel avonden, vega of ook vlees en vis, hoe lang je wilt koken en hoeveel pannen je wilt afwassen. De site stelt een weekbox samen waarin elk product biologisch is, rekent uit bij welke supermarkt die het minst kost en geeft je een mandje of een boodschappenlijst.
 
 Live: https://andrehazes020.github.io/bonus-box/
 
@@ -42,7 +42,7 @@ De recepten staan in [`src/data/recipes.ts`](src/data/recipes.ts). Dat is het be
 - `ingredients` is wat in de box komt, in gram, milliliter of stuks.
 - `pantry` is wat je uit de voorraadkast gebruikt, in theelepels. `el(1)` is één eetlepel, `ZP` is zout en peper naar smaak.
 - `steps` zijn stappen met een kopje. Hoeveelheden staan alleen in de lijsten, zodat ze meerekenen met het aantal personen. Water schrijf je in een stap als `{300 ml}`: dat rekent ook mee.
-- `oven: true` zet je erbij als de oven aan moet. `tip` is een extra zin onder de stappen.
+- `oven: true` zet je erbij als de oven aan moet: dat staat dan bij het recept. De site gaat ervan uit dat iedereen een oven heeft. `tip` is een extra zin onder de stappen.
 - `dish` is het soort gerecht (pasta, kom, soep, stamppot, salade, bakplaat, koekenpan of wok).
 
 `npm test` keurt elk recept. Een recept dat hier niet aan voldoet komt er niet in:

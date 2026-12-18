@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { INGREDIENTS } from '../src/data/ingredients';
-import { RECIPE_BY_ID, type Recipe } from '../src/data/recipes';
+import { RECIPE_BY_ID, RECIPES, type Recipe } from '../src/data/recipes';
 import type { Candidate } from '../src/engine/match';
 import { absentDiets, alternatives, capacity, eligible, neverOrganic, organicSomewhere, plan, repeats, score, varietyPenalty, type Prefs } from '../src/engine/plan';
 import { compare, notOrganic, type PriceData } from '../src/engine/price';
@@ -49,13 +49,10 @@ describe('de box samenstellen', () => {
     }
   });
 
-  it('laat recepten uit de oven weg als je geen oven hebt', () => {
-    const wishes = prefs({ oven: false, dinners: 7, diets: ALL_DIETS, organic: false });
-    expect(eligible({ ...wishes, oven: true }, PRICES).some((r) => r.oven)).toBe(true);
-    expect(eligible(wishes, PRICES).some((r) => r.oven)).toBe(false);
-    const set = recipes(plan(wishes, PRICES).recipeIds);
-    expect(set.length).toBe(7);
-    expect(set.some((r) => r.oven)).toBe(false);
+  it('gaat ervan uit dat iedereen een oven heeft: recepten uit de oven doen altijd mee', () => {
+    const wishes = prefs({ dinners: 7, diets: ALL_DIETS, organic: false });
+    expect('oven' in wishes).toBe(false);
+    expect(eligible(wishes, PRICES).filter((r) => r.oven).length).toBe(RECIPES.filter((r) => r.oven).length);
   });
 
   it('zegt eerlijk hoeveel avonden niet te vullen zijn als de wensen te streng zijn', () => {
@@ -307,8 +304,9 @@ describe('de keuzes waar je mee begint', () => {
     for (const diets of others) expect(start, diets.join(' + ')).toBeLessThanOrEqual(perMeal(diets) + 1e-9);
   });
 
-  it('laten ruimte voor recepten met drie pannen, de oven en drie kwartier', () => {
-    expect(DEFAULT_STATE).toMatchObject({ maxMinutes: 45, maxPans: 3, oven: true });
+  it('laten ruimte voor recepten met drie pannen en drie kwartier', () => {
+    expect(DEFAULT_STATE).toMatchObject({ maxMinutes: 45, maxPans: 3 });
+    expect('oven' in DEFAULT_STATE).toBe(false);
   });
 
   it('staan op alles biologisch', () => {
@@ -337,7 +335,7 @@ describe('een recept wisselen', () => {
 
 describe('een box in een link', () => {
   it('komt er hetzelfde uit als hij erin ging', () => {
-    const state = { ...DEFAULT_STATE, persons: 3, dinners: 4, diets: ['vega', 'vis'] as Prefs['diets'], maxMinutes: 30, maxPans: 1, oven: false, organic: false,
+    const state = { ...DEFAULT_STATE, persons: 3, dinners: 4, diets: ['vega', 'vis'] as Prefs['diets'], maxMinutes: 30, maxPans: 1, organic: false,
       mode: 'halen' as const, stores: ['ah', 'dirk'], recipes: ['nasi', 'shakshuka'], store: 'dirk', extras: ['olie', 'kerrie'] };
     expect(decodeState(encodeState(state))).toEqual(state);
   });
@@ -347,10 +345,9 @@ describe('een box in een link', () => {
     expect(decodeState('k=3').maxPans).toBe(3);
     expect(decodeState('k=7').maxPans).toBe(DEFAULT_STATE.maxPans);
   });
-  it('gaat ervan uit dat je een oven hebt, tot je zegt van niet', () => {
-    expect(decodeState('').oven).toBe(true);
-    expect(decodeState('o=0').oven).toBe(false);
-    expect(new URLSearchParams(encodeState(DEFAULT_STATE)).has('o')).toBe(false);
+  it('kent geen keuze voor de oven meer: een oude link zonder oven opent de gewone box', () => {
+    expect(decodeState('o=0')).toEqual(decodeState(''));
+    expect(new URLSearchParams(encodeState(decodeState('o=0'))).has('o')).toBe(false);
   });
   it('onthoudt uit de voorraadkast alleen wat bestaat, elk ding één keer', () => {
     expect(decodeState('x=kerrie.olie.kerrie.kaviaar').extras).toEqual(['olie', 'kerrie']);

@@ -103,7 +103,7 @@ export function Home() {
         <ol class="steps">
           <li>
             <h3>Jij kiest</h3>
-            <p>Hoeveel personen, hoeveel avonden, vlees, vis of vega, hoe lang je wilt koken, hoeveel pannen je wilt afwassen en of de oven aan mag.</p>
+            <p>Hoeveel personen, hoeveel avonden, vlees, vis of vega, hoe lang je wilt koken en hoeveel pannen je wilt afwassen.</p>
           </li>
           <li>
             <h3>Wij rekenen</h3>

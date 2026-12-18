@@ -8,8 +8,6 @@ export interface Prefs {
   diets: Diet[];
   maxMinutes: number;
   maxPans: number;
-  /** Mogen er recepten uit de oven in? */
-  oven: boolean;
   organic: boolean;
   stores: string[];
 }
@@ -41,7 +39,6 @@ function poolAt(storeId: string, prefs: Prefs, prices: PriceData): Recipe[] {
   if (!prices.stores[storeId]) return [];
   return RECIPES.filter((r) =>
     prefs.diets.includes(r.diet) && r.minutes <= prefs.maxMinutes && r.pans <= prefs.maxPans
-    && (prefs.oven || !r.oven)
     && (!prefs.organic || allOrganic(r, storeId, prices)));
 }
 

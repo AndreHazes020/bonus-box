@@ -30,10 +30,9 @@ export const DEFAULT_STATE: BoxState = {
   dinners: 5,
   // Vega is biologisch het goedkoopst. Vlees en vis kies je er zelf bij.
   diets: ['vega'],
-  // Ruim, zodat de planner uit alle recepten kan kiezen. Wie weinig tijd of geen oven heeft, zet het strakker.
+  // Ruim, zodat de planner uit alle recepten kan kiezen. Wie weinig tijd heeft, zet het strakker.
   maxMinutes: 45,
   maxPans: 3,
-  oven: true,
   organic: true,
   mode: 'bezorgen',
   stores: DELIVERY_STORES,
@@ -52,7 +51,6 @@ export function encodeState(state: BoxState): string {
   params.set('d', state.diets.join('.'));
   params.set('t', String(state.maxMinutes));
   params.set('k', String(state.maxPans));
-  if (!state.oven) params.set('o', '0');
   params.set('bio', state.organic ? '1' : '0');
   params.set('m', state.mode === 'halen' ? 'h' : 'b');
   params.set('s', state.stores.join('.'));
@@ -84,7 +82,6 @@ export function decodeState(query: string): BoxState {
     diets: diets.length ? diets : d.diets,
     maxMinutes: MINUTE_OPTIONS.includes(minutes) ? minutes : d.maxMinutes,
     maxPans: PAN_OPTIONS.includes(pans) ? pans : d.maxPans,
-    oven: params.get('o') !== '0',
     organic: params.get('bio') !== '0',
     mode,
     stores: stores.length ? stores : allowedStores,

@@ -164,14 +164,6 @@ export function BoxForm({ query }: { query: string }) {
         </fieldset>
 
         <fieldset class="field">
-          <legend>Heb je een oven?</legend>
-          <Switch
-            checked={state.oven} onChange={(oven) => set({ oven })}
-            label="Recepten uit de oven mogen" hint={state.oven ? undefined : 'Je krijgt alleen recepten van het fornuis.'}
-          />
-        </fieldset>
-
-        <fieldset class="field">
           <legend>Biologisch?</legend>
           <Switch
             checked={state.organic} onChange={(organic) => set({ organic })}
