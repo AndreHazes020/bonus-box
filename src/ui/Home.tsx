@@ -103,7 +103,7 @@ export function Home() {
         <ol class="steps">
           <li>
             <h3>Jij kiest</h3>
-            <p>Hoeveel personen, hoeveel avonden, vlees, vis of vega, hoe lang je wilt koken en hoeveel pannen je wilt afwassen.</p>
+            <p>Hoeveel personen, hoeveel avonden, vlees, vis of vega, hoe lang je wilt koken, hoeveel pannen je wilt afwassen en of de oven aan mag.</p>
           </li>
           <li>
             <h3>Wij rekenen</h3>
@@ -225,7 +225,10 @@ export function Home() {
           </details>
           <details>
             <summary>Wat moet ik zelf in huis hebben?</summary>
-            <p>Olie, zout, peper en een paar kruiden. Bij je box staat precies wat je nodig hebt.</p>
+            <p>
+              Olie, zout, peper, bouillon en een paar kruiden en smaakmakers, zoals mosterd, azijn en sojasaus.
+              Bij je box staat precies wat je deze week nodig hebt, en hoeveel.
+            </p>
           </details>
         </div>
       </section>

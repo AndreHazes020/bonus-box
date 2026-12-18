@@ -1,7 +1,7 @@
-import { INGREDIENT_BY_ID, PANTRY } from '../data/ingredients';
+import { INGREDIENT_BY_ID, PANTRY_BY_ID } from '../data/ingredients';
 import { PRICES } from '../data/prices';
 import { RECIPES, RECIPE_BY_ID, SERVES, type Diet } from '../data/recipes';
-import { amountLabel, countLabel, list, plural } from '../engine/format';
+import { amountLabel, list, pantryLabel, plural, stepText } from '../engine/format';
 import { neverOrganic, organicSomewhere } from '../engine/plan';
 import { MAX_PERSONS } from '../engine/state';
 import { RecipeMeta, Stepper } from './bits';
@@ -40,7 +40,7 @@ export function RecipeList() {
               <li key={recipe.id} class="menu__item">
                 <div>
                   <a class="menu__title" href={href(`/recept/${recipe.id}`)}>{recipe.title}</a>
-                  <RecipeMeta minutes={recipe.minutes} pans={recipe.pans} diet={recipe.diet} plain={PLAIN.has(recipe.id)} />
+                  <RecipeMeta minutes={recipe.minutes} pans={recipe.pans} diet={recipe.diet} oven={recipe.oven} plain={PLAIN.has(recipe.id)} />
                 </div>
               </li>
             ))}
@@ -73,7 +73,8 @@ export function RecipePage({ id, query }: { id: string; query: string }) {
       <header class="page__head">
         <button type="button" class="back" onClick={() => back('/recepten')}>Terug</button>
         <h1>{recipe.title}</h1>
-        <RecipeMeta minutes={recipe.minutes} pans={recipe.pans} diet={recipe.diet} plain={PLAIN.has(id)} />
+        <p class="lead">{recipe.intro}</p>
+        <RecipeMeta minutes={recipe.minutes} pans={recipe.pans} diet={recipe.diet} oven={recipe.oven} plain={PLAIN.has(id)} />
         {PLAIN.has(id) && (
           <p class="hint">
             {never.length ? `Niet biologisch te koop: ${list(never)}.` : 'Geen winkel verkoopt elk product voor dit recept biologisch.'}
@@ -93,18 +94,25 @@ export function RecipePage({ id, query }: { id: string; query: string }) {
             <li key={ingId}>{amountLabel(INGREDIENT_BY_ID[ingId], qty * factor)}</li>
           ))}
         </ul>
-        <h3>Uit de voorraadkast</h3>
-        <ul class="plain plain--inline">{recipe.pantry.map((key) => <li key={key}>{PANTRY[key]}</li>)}</ul>
+        <h3>Uit je voorraadkast</h3>
+        <ul class="plain plain--inline">
+          {recipe.pantry.map(([key, amount]) => <li key={key}>{pantryLabel(PANTRY_BY_ID[key], amount * factor)}</li>)}
+        </ul>
       </section>
 
       <section class="block">
         <h2>Zo maak je het</h2>
-        {persons !== SERVES && (
-          <p class="notice">
-            De hoeveelheden water en kruiden in de stappen zijn voor {SERVES} personen. Neem voor {persons === 1 ? '1 persoon' : `${persons} personen`} ongeveer {countLabel(Math.round(factor * 2) / 2)} keer zoveel.
-          </p>
-        )}
-        <ol class="method">{recipe.steps.map((step) => <li key={step}>{step}</li>)}</ol>
+        <ol class="method">
+          {recipe.steps.map(([title, text]) => (
+            <li key={title}>
+              <div>
+                <h3>{title}</h3>
+                <p>{stepText(text, persons)}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        {recipe.tip && <p class="tip"><strong>Tip</strong> {recipe.tip}</p>}
       </section>
     </article>
   );

@@ -27,9 +27,12 @@ export function computeExample(prices: PriceData): Example {
   return example;
 }
 
-/** De vooraf uitgerekende recepten voor precies deze keuzes, als we die hebben. */
+/**
+ * De vooraf uitgerekende recepten voor precies deze keuzes, als we die hebben. Wat je uit de
+ * voorraadkast toevoegt doet er niet toe: dat verandert de recepten niet.
+ */
 export function exampleFor(state: BoxState, example: Example): string[] | null {
-  const wanted = encodeState({ ...state, recipes: [], store: null });
+  const wanted = encodeState({ ...state, recipes: [], store: null, extras: [] });
   const key = KEYS.find((k) => encodeState(EXAMPLE_STATES[k]) === wanted);
   return key ? example[key] : null;
 }

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { BRAND } from '../brand';
-import { PANTRY, type Aisle } from '../data/ingredients';
+import type { Aisle } from '../data/ingredients';
 import { PRICES } from '../data/prices';
 import { RECIPE_BY_ID } from '../data/recipes';
 import { STORE_BY_ID, ahBasketUrl } from '../data/stores';
-import { amountLabel, dayLabel, euro, list, organicLabel, plural, priceDay } from '../engine/format';
+import { amountLabel, dayLabel, euro, list, organicLabel, pantryLabel, plural, priceDay } from '../engine/format';
 import { absentDiets, alternatives, eligible, plan } from '../engine/plan';
 import { compare, notOrganic, type Basket, type Line } from '../engine/price';
 import { ALL_STORES, DELIVERY_STORES, decodeState, encodeState, type BoxState } from '../engine/state';
@@ -171,7 +171,7 @@ export function Week({ query }: { query: string }) {
     return (
       <section class="page">
         <h1>Nog geen box</h1>
-        <p class="lead">Voor deze keuzes hebben we geen recepten. Kies een langere kooktijd, twee pannen of meer soorten eten.</p>
+        <p class="lead">Voor deze keuzes hebben we geen recepten. Kies een langere kooktijd, meer pannen of meer soorten eten.</p>
         <a class="btn" href={formLink}>Pas je keuzes aan</a>
       </section>
     );
@@ -234,7 +234,6 @@ export function Week({ query }: { query: string }) {
   const leftovers = basket.lines.filter((l) => l.product && l.leftover / l.bought >= 0.15);
   const soon = leftovers.filter((l) => l.ing.keeps !== 'lang');
   const later = leftovers.filter((l) => l.ing.keeps === 'lang');
-  const pantry = [...new Set(recipeIds.flatMap((id) => RECIPE_BY_ID[id].pantry))].map((key) => PANTRY[key]);
   const summary = [
     `${plural(meals, 'avond', 'avonden')} voor ${plural(state.persons, 'persoon', 'personen')}`,
     state.organic ? organicLabel(basket) : 'niet biologisch',
@@ -264,7 +263,7 @@ export function Week({ query }: { query: string }) {
               <li key={id} class="menu__item">
                 <div>
                   <a class="menu__title" href={href(`/recept/${id}`, `p=${state.persons}`)}>{recipe.title}</a>
-                  <RecipeMeta minutes={recipe.minutes} pans={recipe.pans} diet={recipe.diet} />
+                  <RecipeMeta minutes={recipe.minutes} pans={recipe.pans} diet={recipe.diet} oven={recipe.oven} />
                 </div>
                 {swaps[index]?.length > 0 && (
                   <button type="button" class="btn btn--quiet btn--small" onClick={() => swap(index)} aria-label={`Wissel ${recipe.title} voor een ander recept`}>
@@ -400,9 +399,9 @@ export function Week({ query }: { query: string }) {
       </section>
 
       <section class="block">
-        <h2>Dit heb je waarschijnlijk in huis</h2>
-        <p>Dit zit niet in de prijs. Kijk even of je het hebt.</p>
-        <ul class="plain plain--inline">{pantry.map((item) => <li key={item}>{item}</li>)}</ul>
+        <h2>Dit gebruik je uit je voorraadkast</h2>
+        <p>Dit zit niet in de prijs. Kijk even of je het in huis hebt.</p>
+        <ul class="plain plain--inline">{basket.pantry.map((line) => <li key={line.item.id}>{pantryLabel(line.item, line.amount)}</li>)}</ul>
       </section>
 
       <section class="block block--share">

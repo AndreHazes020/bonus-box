@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INGREDIENTS, INGREDIENT_BY_ID } from '../src/data/ingredients';
+import { INGREDIENTS, INGREDIENT_BY_ID, PANTRY, PANTRY_BY_ID } from '../src/data/ingredients';
 import { PRICES } from '../src/data/prices';
 import { STORES } from '../src/data/stores';
 import { EXAMPLE_STATES } from '../src/engine/example';
@@ -50,10 +50,15 @@ describe('de laatste prijslijst', () => {
         expect(found / INGREDIENTS.length).toBeGreaterThanOrEqual(0.85);
       });
 
+      it('kent bijna alles uit de voorraadkast', () => {
+        const found = PANTRY.filter((item) => store.items[item.id]?.length).length;
+        expect(found / PANTRY.length).toBeGreaterThanOrEqual(0.85);
+      });
+
       it('heeft alleen geloofwaardige prijzen en maten', () => {
         expect(store.url).toMatch(/^https:\/\//);
         for (const [ingId, cands] of Object.entries(store.items)) {
-          const ing = INGREDIENT_BY_ID[ingId];
+          const ing = INGREDIENT_BY_ID[ingId] ?? PANTRY_BY_ID[ingId];
           expect(ing, ingId).toBeDefined();
           for (const [name, link, price, qty, bio] of cands) {
             expect(name.length).toBeGreaterThan(2);

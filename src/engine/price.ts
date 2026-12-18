@@ -1,5 +1,5 @@
-import { INGREDIENT_BY_ID, type Ingredient, type Keeps } from '../data/ingredients';
-import { RECIPE_BY_ID, SERVES } from '../data/recipes';
+import { INGREDIENT_BY_ID, PANTRY, PANTRY_BY_ID, type Ingredient, type Keeps, type PantryItem } from '../data/ingredients';
+import { RECIPE_BY_ID, SERVES, type Recipe } from '../data/recipes';
 import type { Candidate } from './match';
 
 /** De inhoud van prices.json. */
@@ -32,9 +32,30 @@ export interface Line {
   recipes: string[];
 }
 
+/** Iets uit de voorraadkast dat de recepten van deze week vragen. */
+export interface PantryNeed {
+  item: PantryItem;
+  /** Opgeteld over de recepten, in de maat van het product: theelepels, stuks of gram. */
+  amount: number;
+  recipes: string[];
+}
+
+/** Iets uit de voorraadkast, met de verpakking die je er bij deze winkel voor zou kopen. */
+export interface PantryLine extends PantryNeed {
+  /** Hoeveel gram of milliliter de week ervan gebruikt. */
+  uses: number;
+  /** Null als deze winkel het niet verkoopt. */
+  product: Product | null;
+  packs: number;
+  cost: number;
+  /** Voor hoeveel geld je deze week van die verpakking gebruikt. */
+  worth: number;
+}
+
 export interface Basket {
   storeId: string;
   lines: Line[];
+  /** Het bedrag van de box zelf, zonder de voorraadkast. */
   total: number;
   missing: number;
   bioLines: number;
@@ -43,6 +64,13 @@ export interface Basket {
   used: number;
   /** Waarde van wat overblijft, zwaarder geteld als het snel bederft. */
   waste: number;
+  /** Alles wat de week uit de voorraadkast vraagt. */
+  pantry: PantryLine[];
+  /** Wat je daarvan erbij koopt omdat je het niet in huis hebt. */
+  extras: PantryLine[];
+  extrasTotal: number;
+  /** De box en wat je uit de voorraadkast erbij koopt, samen. */
+  sum: number;
 }
 
 /** Tot 10% te weinig kopen we geen extra verpakking: 440 gram nodig, pak van 400 is prima. */
@@ -70,6 +98,24 @@ export function needsOf(recipeIds: string[], persons: number): Needs {
     }
   }
   return needs;
+}
+
+/** Telt op wat een lijst recepten samen uit de voorraadkast vraagt, in de volgorde van de voorraadkast. */
+export function pantryOf(recipeIds: string[], persons: number): PantryNeed[] {
+  const needs = new Map<string, PantryNeed>();
+  for (const id of recipeIds) {
+    const recipe = RECIPE_BY_ID[id];
+    if (!recipe) continue;
+    for (const [itemId, amount] of recipe.pantry) {
+      const item = PANTRY_BY_ID[itemId];
+      if (!item) continue;
+      const entry = needs.get(itemId) ?? { item, amount: 0, recipes: [] };
+      entry.amount += (amount * persons) / SERVES;
+      entry.recipes.push(id);
+      needs.set(itemId, entry);
+    }
+  }
+  return PANTRY.flatMap((item) => needs.get(item.id) ?? []);
 }
 
 /** Kiest de verpakking waarmee je voor het minste geld genoeg in huis haalt. */
@@ -124,10 +170,39 @@ export interface Quote {
   waste: number;
 }
 
+/** Wat één regel van de bon optelt: het product dat we kiezen en wat dat kost. */
+interface LineSum {
+  /** Null als deze winkel het niet heeft; `cost` is dan een schatting. */
+  pick: { cand: Candidate; packs: number } | null;
+  cost: number;
+  bought: number;
+  leftover: number;
+  bio: boolean;
+  /** Het deel van het bedrag dat je opeet. */
+  usedValue: number;
+  /** Waarde van wat overblijft, zwaarder geteld als het snel bederft. */
+  waste: number;
+}
+
+type Store = PriceData['stores'][string] | undefined;
+
+/** Rekent één ingrediënt uit bij één winkel. */
+function lineSum(store: Store, prices: PriceData, ing: Ingredient, need: number, organic: boolean): LineSum {
+  const pick = pickProduct(store?.items[ing.id], need, organic);
+  if (!pick) {
+    const cost = estimate(prices, ing.id, need, organic);
+    return { pick: null, cost, bought: need, leftover: 0, bio: false, usedValue: cost, waste: 0 };
+  }
+  const cost = pick.packs * pick.cand[2];
+  const bought = pick.packs * pick.cand[3];
+  const leftover = Math.max(0, bought - need);
+  const leftValue = (leftover / bought) * cost;
+  return { pick, cost, bought, leftover, bio: pick.cand[4] === 1, usedValue: cost - leftValue, waste: leftValue * WASTE_WEIGHT[ing.keeps] };
+}
+
 /**
  * Rekent uit wat een lijst ingrediënten bij één winkel kost. Met `lines` erbij
- * krijg je ook de bonregels terug; de planner laat die weg, want hij rekent
- * duizenden weken door en heeft alleen de optelsom nodig.
+ * krijg je ook de bonregels terug.
  */
 export function quote(storeId: string, needs: Needs, organic: boolean, prices: PriceData, lines?: Line[]): Quote {
   const store = prices.stores[storeId];
@@ -141,43 +216,124 @@ export function quote(storeId: string, needs: Needs, organic: boolean, prices: P
   for (const [ingId, { need, recipes }] of needs) {
     const ing = INGREDIENT_BY_ID[ingId];
     if (!ing) continue;
+    const line = lineSum(store, prices, ing, need, organic);
     lineCount += 1;
-    const pick = pickProduct(store?.items[ingId], need, organic);
-    if (!pick) {
-      const cost = estimate(prices, ingId, need, organic);
-      lines?.push({ ing, need, product: null, packs: 0, cost, bought: need, leftover: 0, recipes });
-      total += cost;
-      usedValue += cost;
-      missing += 1;
-      continue;
-    }
-    const price = pick.cand[2];
-    const qty = pick.cand[3];
-    const bio = pick.cand[4];
-    const cost = pick.packs * price;
-    const bought = pick.packs * qty;
-    const leftover = Math.max(0, bought - need);
-    lines?.push({
-      ing, need, packs: pick.packs, cost, bought, leftover, recipes,
-      product: { name: pick.cand[0], link: pick.cand[1], url: store.url + pick.cand[1], price, qty, bio: bio === 1 },
+    total += line.cost;
+    usedValue += line.usedValue;
+    waste += line.waste;
+    if (!line.pick) missing += 1;
+    else if (line.bio) bioLines += 1;
+    if (!lines) continue;
+    const cand = line.pick?.cand;
+    lines.push({
+      ing, need, recipes, packs: line.pick?.packs ?? 0, cost: line.cost, bought: line.bought, leftover: line.leftover,
+      product: cand && store ? { name: cand[0], link: cand[1], url: store.url + cand[1], price: cand[2], qty: cand[3], bio: line.bio } : null,
     });
-    total += cost;
-    if (bio === 1) bioLines += 1;
-    const leftValue = (leftover / bought) * cost;
-    usedValue += cost - leftValue;
-    waste += leftValue * WASTE_WEIGHT[ing.keeps];
   }
 
   return { total, missing, bioLines, lineCount, waste, used: total > 0 ? usedValue / total : 1 };
 }
 
-/** De hele bon van de recepten bij één winkel. */
+/**
+ * Een snelle rekenaar voor de planner. Die bekijkt duizenden weken bij dezelfde winkel, en
+ * daarin komt dezelfde hoeveelheid van een ingrediënt telkens terug. Deze rekenaar onthoudt
+ * wat zo'n hoeveelheid kost en geeft dezelfde optelsom als `quote`, zonder de bonregels.
+ */
+export function quoter(storeId: string, persons: number, organic: boolean, prices: PriceData): (recipes: readonly Recipe[]) => Quote {
+  const store = prices.stores[storeId];
+  const slotOf = new Map<string, number>();
+  const ings: Ingredient[] = [];
+  const known: Map<number, LineSum>[] = [];
+  const needs: number[] = [];
+  const parts = new Map<Recipe, { slots: number[]; amounts: number[] }>();
+
+  /** Zet de ingrediënten van een recept één keer om naar vakjes in `needs`. */
+  const partsOf = (recipe: Recipe): { slots: number[]; amounts: number[] } => {
+    let found = parts.get(recipe);
+    if (found) return found;
+    found = { slots: [], amounts: [] };
+    for (const [ingId, qty] of recipe.ingredients) {
+      const ing = INGREDIENT_BY_ID[ingId];
+      if (!ing) continue;
+      let slot = slotOf.get(ingId);
+      if (slot === undefined) {
+        slot = ings.length;
+        slotOf.set(ingId, slot);
+        ings.push(ing);
+        known.push(new Map());
+        needs.push(0);
+      }
+      found.slots.push(slot);
+      found.amounts.push((qty * persons) / SERVES);
+    }
+    parts.set(recipe, found);
+    return found;
+  };
+
+  return (recipes) => {
+    for (const recipe of recipes) partsOf(recipe);
+    needs.fill(0);
+    for (const recipe of recipes) {
+      const { slots, amounts } = partsOf(recipe);
+      for (let i = 0; i < slots.length; i++) needs[slots[i]] += amounts[i];
+    }
+    let total = 0;
+    let missing = 0;
+    let bioLines = 0;
+    let lineCount = 0;
+    let usedValue = 0;
+    let waste = 0;
+    for (let slot = 0; slot < needs.length; slot++) {
+      const need = needs[slot];
+      if (need <= 0) continue;
+      let line = known[slot].get(need);
+      if (!line) {
+        line = lineSum(store, prices, ings[slot], need, organic);
+        known[slot].set(need, line);
+      }
+      lineCount += 1;
+      total += line.cost;
+      usedValue += line.usedValue;
+      waste += line.waste;
+      if (!line.pick) missing += 1;
+      else if (line.bio) bioLines += 1;
+    }
+    return { total, missing, bioLines, lineCount, waste, used: total > 0 ? usedValue / total : 1 };
+  };
+}
+
+/**
+ * Wat de week uit de voorraadkast vraagt, met per ding de verpakking die je er bij deze winkel
+ * voor zou kopen. Kies je biologisch, dan is dat de biologische als de winkel die heeft.
+ */
+export function pantryLines(storeId: string, recipeIds: string[], persons: number, organic: boolean, prices: PriceData): PantryLine[] {
+  const store = prices.stores[storeId];
+  return pantryOf(recipeIds, persons).map((need) => {
+    // Zout en peper gaan op smaak: daar is één verpakking altijd genoeg voor.
+    const uses = need.item.measure === 'smaak' ? 1 : need.amount * need.item.per;
+    const pick = pickProduct(store?.items[need.item.id], uses, organic);
+    if (!pick) return { ...need, uses, product: null, packs: 0, cost: 0, worth: 0 };
+    const [name, link, price, qty, bio] = pick.cand;
+    const cost = pick.packs * price;
+    const worth = cost * Math.min(1, uses / (pick.packs * qty));
+    return { ...need, uses, packs: pick.packs, cost, worth, product: { name, link, url: store.url + link, price, qty, bio: bio === 1 } };
+  });
+}
+
+/**
+ * De hele bon van de recepten bij één winkel. `extras` is wat je uit de voorraadkast erbij
+ * koopt. Dat staat apart op de bon: het telt niet mee in wat biologisch is of wat je weggooit.
+ */
 export function basketFor(
   storeId: string, recipeIds: string[], persons: number, organic: boolean, prices: PriceData,
-  needs: Needs = needsOf(recipeIds, persons),
+  needs: Needs = needsOf(recipeIds, persons), extras: readonly string[] = [],
 ): Basket {
   const lines: Line[] = [];
-  return { storeId, lines, ...quote(storeId, needs, organic, prices, lines) };
+  const bill = quote(storeId, needs, organic, prices, lines);
+  const pantry = pantryLines(storeId, recipeIds, persons, organic, prices);
+  const added = pantry.filter((line) => line.product && extras.includes(line.item.id));
+  const extrasTotal = added.reduce((total, line) => total + line.cost, 0);
+  return { storeId, lines, ...bill, pantry, extras: added, extrasTotal, sum: bill.total + extrasTotal };
 }
 
 /** Regels op de bon die niet biologisch zijn. Wat de winkel niet verkoopt, is ook niet biologisch. */
@@ -213,16 +369,24 @@ export interface Comparison {
   cheapest: Basket | null;
 }
 
-/** Zet de bonnen van de winkels naast elkaar en zegt welke we aanraden. */
-export function compare(recipeIds: string[], persons: number, organic: boolean, storeIds: string[], prices: PriceData): Comparison {
+/**
+ * Zet de bonnen van de winkels naast elkaar en zegt welke we aanraden. Wat je uit de
+ * voorraadkast erbij koopt (`extras`) telt mee in het bedrag waarop we vergelijken.
+ */
+export function compare(
+  recipeIds: string[], persons: number, organic: boolean, storeIds: string[], prices: PriceData,
+  extras: readonly string[] = [],
+): Comparison {
   const needs = needsOf(recipeIds, persons);
+  const before = rank(organic);
+  const priced = (basket: Basket): Ranked => ({ total: basket.sum, missing: basket.missing, bioLines: basket.bioLines, lineCount: basket.lineCount });
   const baskets = storeIds
     .filter((id) => prices.stores[id])
-    .map((id) => basketFor(id, recipeIds, persons, organic, prices, needs))
-    .sort(rank(organic));
+    .map((id) => basketFor(id, recipeIds, persons, organic, prices, needs, extras))
+    .sort((a, b) => before(priced(a), priced(b)));
   const best = recipeIds.length ? baskets[0] ?? null : null;
   // Bij een gelijk bedrag blijft de aangeraden winkel de goedkoopste.
   let cheapest = best;
-  for (const basket of baskets) if (cheapest && basket.total < cheapest.total - 1e-9) cheapest = basket;
+  for (const basket of baskets) if (cheapest && basket.sum < cheapest.sum - 1e-9) cheapest = basket;
   return { baskets, best, cheapest };
 }

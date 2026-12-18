@@ -1,5 +1,5 @@
 import { RECIPES, type Base, type Diet, type Recipe } from '../data/recipes';
-import { needsOf, notOrganic, quote, type PriceData, type Quote } from './price';
+import { needsOf, notOrganic, quote, quoter, type PriceData, type Quote } from './price';
 
 /** Wat iemand in het formulier kiest. */
 export interface Prefs {
@@ -8,6 +8,8 @@ export interface Prefs {
   diets: Diet[];
   maxMinutes: number;
   maxPans: number;
+  /** Mogen er recepten uit de oven in? */
+  oven: boolean;
   organic: boolean;
   stores: string[];
 }
@@ -39,6 +41,7 @@ function poolAt(storeId: string, prefs: Prefs, prices: PriceData): Recipe[] {
   if (!prices.stores[storeId]) return [];
   return RECIPES.filter((r) =>
     prefs.diets.includes(r.diet) && r.minutes <= prefs.maxMinutes && r.pans <= prefs.maxPans
+    && (prefs.oven || !r.oven)
     && (!prefs.organic || allOrganic(r, storeId, prices)));
 }
 
@@ -101,7 +104,7 @@ export function varietyPenalty(set: Recipe[], prefs: Prefs, target: number): num
   }
 
   const baseCap = target <= 3 ? 1 : 2;
-  const bases: Base[] = ['pasta', 'rijst', 'aardappel', 'couscous', 'brood'];
+  const bases: Base[] = ['pasta', 'rijst', 'aardappel', 'couscous', 'bulgur', 'brood'];
   for (const base of bases) {
     const allowed = base === 'aardappel' ? baseCap + 1 : baseCap;
     points += Math.max(0, count(set, (r) => r.base === base) - allowed);
@@ -117,7 +120,7 @@ export function varietyPenalty(set: Recipe[], prefs: Prefs, target: number): num
 }
 
 // Dit eet je niet elke dag opnieuw met plezier, al is het nog zo zuinig. De rest (ui, tomaat, rijst) valt niet op.
-const STAPLES = new Set(['ui', 'knoflook', 'tomatenblokjes', 'eieren', 'aardappelen', 'rijst', 'pasta', 'couscous', 'yoghurt', 'citroen', 'kokosmelk']);
+const STAPLES = new Set(['ui', 'knoflook', 'tomatenblokjes', 'eieren', 'aardappelen', 'rijst', 'pasta', 'couscous', 'bulgur', 'yoghurt', 'citroen', 'kokosmelk']);
 
 /** Hoe vaak dezelfde groente, peulvrucht, vis of kaas vaker dan twee keer terugkomt. */
 export function repeats(set: Recipe[]): number {
@@ -144,13 +147,6 @@ function worth(bill: Quote, organic: boolean): number {
 function taste(set: Recipe[], prefs: Prefs, avoid?: ReadonlySet<string>): number {
   const seen = avoid ? count(set, (r) => avoid.has(r.id)) : 0;
   return repeats(set) * (1.5 + 0.5 * prefs.persons) + SEEN * seen;
-}
-
-/** Wat een menu bij één winkel "kost" voor de planner. */
-function scoreAt(storeId: string, set: Recipe[], prefs: Prefs, prices: PriceData, avoid?: ReadonlySet<string>): number {
-  if (!set.length) return 0;
-  const needs = needsOf(set.map((r) => r.id), prefs.persons);
-  return worth(quote(storeId, needs, prefs.organic, prices), prefs.organic) + taste(set, prefs, avoid);
 }
 
 /** Wat een menu "kost" bij de winkel waar het voor de planner het best uitkomt. */
@@ -222,6 +218,7 @@ interface Found {
 function planAt(storeId: string, prefs: Prefs, prices: PriceData, avoid?: ReadonlySet<string>): Found {
   const pool = poolAt(storeId, prefs, prices);
   const target = Math.min(prefs.dinners, pool.length);
+  const bill = quoter(storeId, prefs.persons, prefs.organic, prices);
 
   // Dezelfde week komt bij het zoeken vaak terug: reken hem maar één keer door.
   const known = new Map<string, number>();
@@ -229,7 +226,7 @@ function planAt(storeId: string, prefs: Prefs, prices: PriceData, avoid?: Readon
     const key = set.map((r) => r.id).sort().join(' ');
     let v = known.get(key);
     if (v === undefined) {
-      v = scoreAt(storeId, set, prefs, prices, avoid) + PENALTY * varietyPenalty(set, prefs, target);
+      v = (set.length ? worth(bill(set), prefs.organic) + taste(set, prefs, avoid) : 0) + PENALTY * varietyPenalty(set, prefs, target);
       known.set(key, v);
     }
     return v;

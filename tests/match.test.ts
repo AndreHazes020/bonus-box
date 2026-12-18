@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { INGREDIENT_BY_ID } from '../src/data/ingredients';
+import { INGREDIENT_BY_ID, PANTRY_BY_ID } from '../src/data/ingredients';
 import { findCandidates, matches, shortlist, type RawProduct } from '../src/engine/match';
 import { core, isBio, norm } from '../src/engine/text';
 
-const hit = (id: string, name: string): boolean => matches(INGREDIENT_BY_ID[id], norm(name));
+const hit = (id: string, name: string): boolean => matches(INGREDIENT_BY_ID[id] ?? PANTRY_BY_ID[id], norm(name));
 
 describe('namen vergelijkbaar maken', () => {
   it('haalt hoofdletters, accenten en leestekens weg', () => {
@@ -59,6 +59,11 @@ describe('producten bij ingrediënten zoeken', () => {
     ['tonijn', 'Statesman Tonijnstukken in water'],
     ['makreel', 'Statesman Makreelfilets in zonnebloemolie'],
     ['witvis', 'Vis Marine Koolvisfilet 4 stuks'],
+    ['aubergine', 'Jumbo Biologisch Aubergine 1 Stuk'],
+    ['bulgur', 'AH Biologisch Volkoren bulgur'],
+    ['bulgur', 'Lassie Bio Bulgur 275 g'],
+    ['mozzarella', 'Galbani Mozzarella Biologisch 125g'],
+    ['mozzarella', 'AH Biologisch Italiaanse mozzarella'],
   ];
   for (const [id, name] of yes) it(`${name} is ${id}`, () => expect(hit(id, name)).toBe(true));
 
@@ -112,6 +117,82 @@ describe('producten bij ingrediënten zoeken', () => {
     ['makreel', 'Minerva Makreel Pate 75 g'],
     ['makreel', 'AH Gerookte makreel'],
     ['witvis', 'Iglo Vissticks kabeljauw gepaneerd'],
+    ['aubergine', 'AH Aubergine börek'],
+    ['bulgur', 'Olvarit Hutspot met bulgur en linzen 12m+'],
+    ['mozzarella', 'AH Biologisch Pizza mozzarella'],
+    ['mozzarella', 'Jumbo Mozzarella Mini\'s 210 g'],
+  ];
+  for (const [id, name] of no) it(`${name} is geen ${id}`, () => expect(hit(id, name)).toBe(false));
+});
+
+describe('producten voor de voorraadkast zoeken', () => {
+  const yes: [string, string][] = [
+    ['olie', 'AH Biologisch Zonnebloemolie'],
+    ['olie', 'Carapelli Bio extra vierge olijfolie'],
+    ['zout', 'AH Keukenzout met jodium'],
+    ['zout', 'JOZO Iodized Salt Fine 1 kg'],
+    ['peper', 'AH Zwarte peper gemalen'],
+    ['peper', 'Silvo Zwarte peper molen bio'],
+    ['bouillon', 'Jumbo Biologisch Groentebouillon 6 Stuks'],
+    ['bouillon', 'PLUS Bouillonblokjes groenten'],
+    ['kerrie', 'AH Kerrie gemalen'],
+    ['kerrie', '1 de Beste Kerriepoeder'],
+    ['komijn', 'Jumbo Komijnzaad Gemalen 35 g'],
+    ['paprikapoeder', 'BIO+ Paprikapoeder'],
+    ['paprikapoeder', 'Verstegen Paprikapoeder Gerookt 35 g'],
+    ['kaneel', 'AH Kaneel gemalen'],
+    ['kaneel', 'PLUS Kaneelpoeder'],
+    ['italiaans', 'PLUS Italiaanse kruiden'],
+    ['nootmuskaat', 'Verstegen Nootmuskaat gemalen'],
+    ['mosterd', 'AH Mosterd mild'],
+    ['mosterd', 'Kühne Franse mosterd'],
+    ['azijn', 'AH Biologisch Natuurazijn'],
+    ['azijn', 'AH Biologisch Witte wijnazijn'],
+    ['sojasaus', 'Fairtrade Original Biologische sojasaus'],
+    ['sojasaus', 'Sum en Sam Ketjap asin'],
+    ['sambal', 'AH Sambal oelek'],
+    ['pindakaas', "Jumbo's 100% Biologische Pindakaas Naturel 350"],
+    ['honing', 'AH Biologisch Bloemenhoning vloeibaar'],
+    ['tomatenpuree', 'AH Biologisch Tomatenpuree'],
+    ['pitten', 'AH Biologisch Zonnebloempitten'],
+    ['meel', 'AH Biologisch Tarwemeel'],
+    ['meel', 'BIO+ Speltmeel volkoren'],
+  ];
+  for (const [id, name] of yes) it(`${name} is ${id}`, () => expect(hit(id, name)).toBe(true));
+
+  const no: [string, string][] = [
+    ['olie', 'John West Tonijn in olijfolie'],
+    ['olie', 'AH Olijfolie knoflook'],
+    ['zout', 'AH Biologisch Maiswafels met zeezout'],
+    ['zout', 'Jumbo Zeezout Boter 100 g'],
+    ['zout', 'JOZO Salt & Pepper Extra Fine 100 g'],
+    ['peper', 'Crosta Mollica Bolli crackers zwarte peper'],
+    ['bouillon', 'Unox Cup-a-Soup groentebouillon'],
+    ['kerrie', 'Unox Good noodles kerrie'],
+    ['kerrie', 'Kokki Djawa Boemboe kerrie'],
+    ['komijn', 'AH Biologisch Jong belegen komijn 50+ plakken'],
+    ['komijn', 'Silvo Komijnzaad djintan'],
+    ['paprikapoeder', "Lay's Paprika chips"],
+    ['kaneel', 'AH Kaneelbroodje'],
+    ['kaneel', 'Gilse Fijne kaneelsuiker'],
+    ['italiaans', 'AH Basis tomatensaus Italiaanse kruiden'],
+    ['nootmuskaat', 'Verstegen Zakje nootmuskaat heel'],
+    ['mosterd', 'Calvé Honing mosterd salade dressing'],
+    ['mosterd', 'Jumbo Mosterd Kaviaar'],
+    ['azijn', 'AH Schoonmaakazijn'],
+    ['azijn', 'Jumbo Kappertjes in azijn'],
+    ['sojasaus', 'Conimex Mix voor babi ketjap'],
+    ['sojasaus', 'Inproba Ketjap manis'],
+    ['sambal', 'AH Smeerkaas sambal 48+'],
+    ['sambal', 'Conimex Sambal badjak'],
+    ['pindakaas', 'BioToday Pindareep less sugar biologisch'],
+    ['honing', 'AH Biologisch Roomboter honing mini stroopwafels'],
+    ['honing', 'Calvé Dressing Honing Mosterd 70 ml'],
+    ['tomatenpuree', 'Heinz Tomatenpuree knoflook'],
+    ['pitten', 'AH Biologisch Knäckebröd zonnebloempitten'],
+    ['pitten', 'Lifetime Zonnebloempitten vogelvoer'],
+    ['meel', 'Koopmans Mix voor volkoren pannenkoeken'],
+    ['meel', 'AH Biologisch Tarwebloem'],
   ];
   for (const [id, name] of no) it(`${name} is geen ${id}`, () => expect(hit(id, name)).toBe(false));
 });

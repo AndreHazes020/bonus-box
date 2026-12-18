@@ -1339,6 +1339,21 @@ label.item__main {
   line-height: 0.95;
 }
 
+.method h3 {
+  margin-bottom: 0.15rem;
+}
+
+.tip {
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.tip strong {
+  margin-right: 0.3rem;
+  color: var(--leaf-dark);
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

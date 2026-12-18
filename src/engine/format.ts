@@ -1,4 +1,5 @@
-import type { Ingredient } from '../data/ingredients';
+import type { Ingredient, PantryItem } from '../data/ingredients';
+import { SERVES } from '../data/recipes';
 
 /** € 3,45 */
 export function euro(amount: number): string {
@@ -47,6 +48,36 @@ export function amountLabel(ing: Ingredient, amount: number): string {
     }
   }
   return `${measure(amount, ing.unit)} ${ing.name}`;
+}
+
+/** Lepels zoals je ze afmeet: "2 el", "1½ tl", "¼ tl". Drie theelepels is één eetlepel. */
+export function spoons(tl: number): string {
+  if (tl >= 2.75) return `${countLabel(Math.round((tl / 3) * 2) / 2)}\u00a0el`;
+  const step = tl < 1 ? 0.25 : 0.5;
+  return `${countLabel(Math.max(step, Math.round(tl / step) * step))}\u00a0tl`;
+}
+
+/** Minder dan dit aantal theelepels meet je niet af: dat is een snufje. */
+const PINCH = 0.2;
+
+/** Een hoeveelheid uit de voorraadkast zoals je hem in een recept leest: "2 el olie", "½ groentebouillonblokje", "zout". */
+export function pantryLabel(item: PantryItem, amount: number): string {
+  if (item.measure === 'smaak') return item.name;
+  if (item.measure === 'g') return `${measure(amount, 'g')} ${item.name}`;
+  if (item.measure === 'st') {
+    const rounded = Math.max(0.5, Math.round(amount * 2) / 2);
+    const words = item.count ?? { one: item.name, many: item.name };
+    return `${countLabel(rounded)} ${rounded > 1.5 ? words.many : words.one}`;
+  }
+  return amount < PINCH ? `snufje ${item.name}` : `${spoons(amount)} ${item.name}`;
+}
+
+/** Een stap uit een recept, met het water omgerekend naar het aantal personen. Vanaf een liter als "1,5 liter": dat leest in een zin prettiger dan "1,5 l". */
+export function stepText(text: string, persons: number): string {
+  return text.replace(/\{(\d+) ml\}/g, (_, ml: string) => {
+    const amount = (Number(ml) * persons) / SERVES;
+    return amount >= 1000 ? `${dutch(Math.round(amount / 100) / 10)}\u00a0liter` : measure(amount, 'ml');
+  });
 }
 
 /** 5 → "5 avonden", 1 → "1 avond" */

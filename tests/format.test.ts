@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { INGREDIENT_BY_ID } from '../src/data/ingredients';
-import { ageLabel, amountLabel, countLabel, dayLabel, euro, list, measure, organicLabel, plural, priceDay, roughEuro } from '../src/engine/format';
+import { INGREDIENT_BY_ID, PANTRY_BY_ID } from '../src/data/ingredients';
+import { ageLabel, amountLabel, countLabel, dayLabel, euro, list, measure, organicLabel, pantryLabel, plural, priceDay, roughEuro, spoons, stepText } from '../src/engine/format';
 
 const ing = (id: string) => INGREDIENT_BY_ID[id];
 // Een harde spatie houdt getal en eenheid bij elkaar aan het eind van een regel.
@@ -62,6 +62,73 @@ describe('bedragen en hoeveelheden opschrijven', () => {
     expect(plural(5, 'avond', 'avonden')).toBe('5 avonden');
     expect(dayLabel('2026-12-17')).toBe('17 december');
     expect(dayLabel('2027-01-03')).toBe('3 januari');
+  });
+});
+
+describe('lepels, blokjes en snufjes uit de voorraadkast', () => {
+  const item = (id: string) => PANTRY_BY_ID[id];
+
+  it('schrijft drie theelepels of meer als eetlepels', () => {
+    expect(spoons(3)).toBe(nb('1~el'));
+    expect(spoons(6)).toBe(nb('2~el'));
+    expect(spoons(4.5)).toBe(nb('1½~el'));
+    expect(spoons(22.5)).toBe(nb('7½~el'));
+  });
+
+  it('schrijft minder als theelepels, per halve en onder de één per kwart', () => {
+    expect(spoons(2)).toBe(nb('2~tl'));
+    expect(spoons(1.5)).toBe(nb('1½~tl'));
+    expect(spoons(1)).toBe(nb('1~tl'));
+    expect(spoons(0.75)).toBe(nb('¾~tl'));
+    expect(spoons(0.5)).toBe(nb('½~tl'));
+    expect(spoons(0.25)).toBe(nb('¼~tl'));
+  });
+
+  it('rondt af op een maat die je kunt afmeten', () => {
+    expect(spoons(2.8)).toBe(nb('1~el'));
+    expect(spoons(5)).toBe(nb('1½~el'));
+    expect(spoons(1.2)).toBe(nb('1~tl'));
+    expect(spoons(0.375)).toBe(nb('½~tl'));
+  });
+
+  it('zet de maat voor de naam', () => {
+    expect(pantryLabel(item('olie'), 6)).toBe(nb('2~el olie'));
+    expect(pantryLabel(item('komijn'), 1)).toBe(nb('1~tl komijn'));
+    expect(pantryLabel(item('italiaans'), 2)).toBe(nb('2~tl Italiaanse kruiden'));
+  });
+
+  it('noemt heel weinig een snufje', () => {
+    expect(pantryLabel(item('nootmuskaat'), 0.125)).toBe('snufje nootmuskaat');
+    expect(pantryLabel(item('nootmuskaat'), 0.25)).toBe(nb('¼~tl nootmuskaat'));
+  });
+
+  it('telt bouillonblokjes per half blokje', () => {
+    expect(pantryLabel(item('bouillon'), 0.5)).toBe('½ groentebouillonblokje');
+    expect(pantryLabel(item('bouillon'), 1)).toBe('1 groentebouillonblokje');
+    expect(pantryLabel(item('bouillon'), 2)).toBe('2 groentebouillonblokjes');
+    expect(pantryLabel(item('bouillon'), 0.25)).toBe('½ groentebouillonblokje');
+  });
+
+  it('weegt meel en laat zout en peper aan jou', () => {
+    expect(pantryLabel(item('meel'), 150)).toBe(nb('150~g volkorenmeel'));
+    expect(pantryLabel(item('zout'), 1)).toBe('zout');
+    expect(pantryLabel(item('peper'), 4)).toBe('peper');
+  });
+});
+
+describe('het water in een stap', () => {
+  it('rekent mee met het aantal personen', () => {
+    expect(stepText('Voeg {350 ml} water toe.', 2)).toBe(nb('Voeg 350~ml water toe.'));
+    expect(stepText('Voeg {350 ml} water toe.', 4)).toBe(nb('Voeg 700~ml water toe.'));
+    expect(stepText('Voeg {180 ml} water toe.', 1)).toBe(nb('Voeg 90~ml water toe.'));
+  });
+  it('schrijft vanaf een liter het woord liter, op een tiende afgerond, ook met twee hoeveelheden in één stap', () => {
+    expect(stepText('Doe er {900 ml} water bij en later nog {100 ml}.', 3)).toBe(nb('Doe er 1,4~liter water bij en later nog 150~ml.'));
+    expect(stepText('Voeg {500 ml} water toe.', 4)).toBe(nb('Voeg 1~liter water toe.'));
+    expect(stepText('Voeg {750 ml} water toe.', 7)).toBe(nb('Voeg 2,6~liter water toe.'));
+  });
+  it('laat een stap zonder water zoals hij is', () => {
+    expect(stepText('Roer goed door.', 5)).toBe('Roer goed door.');
   });
 });
 

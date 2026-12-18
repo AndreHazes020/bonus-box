@@ -7,7 +7,7 @@ import { euro, list, plural, roughEuro } from '../engine/format';
 import { absentDiets, capacity, plan } from '../engine/plan';
 import { compare, notOrganic, type Basket } from '../engine/price';
 import {
-  ALL_DIETS, ALL_STORES, DELIVERY_STORES, MAX_DINNERS, MAX_PERSONS, MINUTE_OPTIONS, decodeState, encodeState,
+  ALL_DIETS, ALL_STORES, DELIVERY_STORES, MAX_DINNERS, MAX_PERSONS, MINUTE_OPTIONS, PAN_OPTIONS, decodeState, encodeState,
   type BoxState, type Mode,
 } from '../engine/state';
 import { AbsentNotice, Chip, DIET_LABEL, Segmented, Stepper, Switch, chosenStores } from './bits';
@@ -109,7 +109,7 @@ export function BoxForm({ query }: { query: string }) {
     ].filter(Boolean).join(' ')
     : about ? `Alles biologisch kost ongeveer ${about} meer.` : '';
 
-  const moreChoice = `${organicLimits && state.stores.length < storesOnOffer.length ? 'Zet er een winkel bij, of kies' : 'Kies'} een langere kooktijd, twee pannen of meer soorten eten voor meer keus.`;
+  const moreChoice = `${organicLimits && state.stores.length < storesOnOffer.length ? 'Zet er een winkel bij, of kies' : 'Kies'} een langere kooktijd, meer pannen of meer soorten eten voor meer keus.`;
 
   return (
     <form
@@ -158,8 +158,16 @@ export function BoxForm({ query }: { query: string }) {
           <legend>Hoeveel pannen wil je hooguit afwassen?</legend>
           <Segmented
             label="Aantal pannen" value={state.maxPans}
-            options={[{ value: 1, label: '1 pan' }, { value: 2, label: '2 pannen' }]}
+            options={PAN_OPTIONS.map((n) => ({ value: n, label: n === 1 ? '1 pan' : `${n} pannen` }))}
             onChange={(maxPans) => set({ maxPans })}
+          />
+        </fieldset>
+
+        <fieldset class="field">
+          <legend>Heb je een oven?</legend>
+          <Switch
+            checked={state.oven} onChange={(oven) => set({ oven })}
+            label="Recepten uit de oven mogen" hint={state.oven ? undefined : 'Je krijgt alleen recepten van het fornuis.'}
           />
         </fieldset>
 

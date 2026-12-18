@@ -49,6 +49,15 @@ describe('de box samenstellen', () => {
     }
   });
 
+  it('laat recepten uit de oven weg als je geen oven hebt', () => {
+    const wishes = prefs({ oven: false, dinners: 7, diets: ALL_DIETS, organic: false });
+    expect(eligible({ ...wishes, oven: true }, PRICES).some((r) => r.oven)).toBe(true);
+    expect(eligible(wishes, PRICES).some((r) => r.oven)).toBe(false);
+    const set = recipes(plan(wishes, PRICES).recipeIds);
+    expect(set.length).toBe(7);
+    expect(set.some((r) => r.oven)).toBe(false);
+  });
+
   it('zegt eerlijk hoeveel avonden niet te vullen zijn als de wensen te streng zijn', () => {
     const wishes = prefs({ diets: ['vlees'], maxMinutes: 20, maxPans: 1, dinners: 5 });
     const result = plan(wishes, PRICES);
@@ -70,7 +79,8 @@ describe('de box samenstellen', () => {
   });
 
   it('gebruikt een recept dat je al zag alleen opnieuw als er niets anders past', () => {
-    const wishes = prefs({ diets: ['vis'], maxMinutes: 20, dinners: 2, organic: false });
+    // Er zijn drie visrecepten van hooguit 25 minuten.
+    const wishes = prefs({ diets: ['vis'], maxMinutes: 25, dinners: 2, organic: false });
     const pool = eligible(wishes, PRICES).map((r) => r.id);
     const first = plan(wishes, PRICES).recipeIds;
     const second = plan(wishes, PRICES, new Set(first)).recipeIds;
@@ -155,7 +165,7 @@ describe('de box samenstellen', () => {
 describe('alles biologisch', () => {
   const vega = (over: Partial<Prefs> = {}): Prefs => prefs({ diets: ['vega'], maxMinutes: 45, organic: true, ...over });
   // Bij "smal" zijn alleen de ingrediënten van deze twee recepten biologisch te koop.
-  const narrow = ['hutspot', 'linzenrijst'];
+  const narrow = ['linzenrijst', 'wortel-bonencreme'];
 
   it('plant de week voor de winkel waar alles biologisch is, niet voor een goedkopere winkel die niets biologisch heeft', () => {
     // "kaal" geeft eieren en feta bijna weg. Bij "puur" is alles biologisch, maar zijn eieren en feta onbetaalbaar.
@@ -204,7 +214,7 @@ describe('alles biologisch', () => {
       ander: store(2, { organic: ingredientsOf(['zuurkoolstamppot']) }),
     });
     const both = vega({ stores: ['smal', 'ander'] });
-    expect(eligible(both, prices).map((r) => r.id).sort()).toEqual(['hutspot', 'linzenrijst', 'zuurkoolstamppot']);
+    expect(eligible(both, prices).map((r) => r.id).sort()).toEqual(['linzenrijst', 'wortel-bonencreme', 'zuurkoolstamppot']);
     // Een box komt van één winkel, dus er passen niet meer avonden in dan de ruimste winkel recepten heeft.
     expect(capacity(both, prices)).toBe(2);
     expect(capacity({ ...both, organic: false }, prices)).toBe(eligible({ ...both, organic: false }, prices).length);
@@ -267,21 +277,21 @@ describe('een recept dat nergens helemaal biologisch te koop is', () => {
     const noTuna = INGREDIENTS.map((ing) => ing.id).filter((id) => id !== 'tonijn');
     const prices = market({ een: store(2, { organic: noTuna }), twee: store(2, { organic: ['ui'] }) });
     expect(organicSomewhere(RECIPE_BY_ID['penne-tonijn'], prices)).toBe(false);
-    expect(organicSomewhere(RECIPE_BY_ID['hutspot'], prices)).toBe(true);
+    expect(organicSomewhere(RECIPE_BY_ID['wortel-bonencreme'], prices)).toBe(true);
   });
 
   it('zeggen we erbij aan welk product het ligt', () => {
     const noTuna = INGREDIENTS.map((ing) => ing.id).filter((id) => id !== 'tonijn');
     const prices = market({ een: store(2, { organic: noTuna }), twee: store(2, { organic: ['ui'] }) });
     expect(neverOrganic(RECIPE_BY_ID['penne-tonijn'], prices)).toEqual(['tonijn']);
-    expect(neverOrganic(RECIPE_BY_ID['hutspot'], prices)).toEqual([]);
+    expect(neverOrganic(RECIPE_BY_ID['wortel-bonencreme'], prices)).toEqual([]);
   });
 
   it('noemen we geen product als elk product wel ergens biologisch is, maar nooit allemaal bij één winkel', () => {
-    const [first, ...rest] = ingredientsOf(['hutspot']);
+    const [first, ...rest] = ingredientsOf(['wortel-bonencreme']);
     const prices = market({ een: store(2, { organic: [first] }), twee: store(2, { organic: rest }) });
-    expect(organicSomewhere(RECIPE_BY_ID['hutspot'], prices)).toBe(false);
-    expect(neverOrganic(RECIPE_BY_ID['hutspot'], prices)).toEqual([]);
+    expect(organicSomewhere(RECIPE_BY_ID['wortel-bonencreme'], prices)).toBe(false);
+    expect(neverOrganic(RECIPE_BY_ID['wortel-bonencreme'], prices)).toEqual([]);
   });
 });
 
@@ -295,6 +305,10 @@ describe('de keuzes waar je mee begint', () => {
     const start = perMeal(DEFAULT_STATE.diets);
     const others: Prefs['diets'][] = [['vega'], ['vis'], ['vlees'], ['vega', 'vis'], ['vega', 'vlees'], ['vis', 'vlees'], ALL_DIETS];
     for (const diets of others) expect(start, diets.join(' + ')).toBeLessThanOrEqual(perMeal(diets) + 1e-9);
+  });
+
+  it('laten ruimte voor recepten met drie pannen, de oven en drie kwartier', () => {
+    expect(DEFAULT_STATE).toMatchObject({ maxMinutes: 45, maxPans: 3, oven: true });
   });
 
   it('staan op alles biologisch', () => {
@@ -323,9 +337,25 @@ describe('een recept wisselen', () => {
 
 describe('een box in een link', () => {
   it('komt er hetzelfde uit als hij erin ging', () => {
-    const state = { ...DEFAULT_STATE, persons: 3, dinners: 4, diets: ['vega', 'vis'] as Prefs['diets'], maxMinutes: 45, maxPans: 1, organic: false,
-      mode: 'halen' as const, stores: ['ah', 'dirk'], recipes: ['nasi', 'shakshuka'], store: 'dirk' };
+    const state = { ...DEFAULT_STATE, persons: 3, dinners: 4, diets: ['vega', 'vis'] as Prefs['diets'], maxMinutes: 30, maxPans: 1, oven: false, organic: false,
+      mode: 'halen' as const, stores: ['ah', 'dirk'], recipes: ['nasi', 'shakshuka'], store: 'dirk', extras: ['olie', 'kerrie'] };
     expect(decodeState(encodeState(state))).toEqual(state);
+  });
+  it('leest het aantal pannen, ook uit een oudere link met twee pannen', () => {
+    expect(decodeState('k=1').maxPans).toBe(1);
+    expect(decodeState('k=2').maxPans).toBe(2);
+    expect(decodeState('k=3').maxPans).toBe(3);
+    expect(decodeState('k=7').maxPans).toBe(DEFAULT_STATE.maxPans);
+  });
+  it('gaat ervan uit dat je een oven hebt, tot je zegt van niet', () => {
+    expect(decodeState('').oven).toBe(true);
+    expect(decodeState('o=0').oven).toBe(false);
+    expect(new URLSearchParams(encodeState(DEFAULT_STATE)).has('o')).toBe(false);
+  });
+  it('onthoudt uit de voorraadkast alleen wat bestaat, elk ding één keer', () => {
+    expect(decodeState('x=kerrie.olie.kerrie.kaviaar').extras).toEqual(['olie', 'kerrie']);
+    expect(decodeState('').extras).toEqual([]);
+    expect(new URLSearchParams(encodeState(DEFAULT_STATE)).has('x')).toBe(false);
   });
   it('valt bij onzin terug op de standaardkeuze', () => {
     expect(decodeState('p=99&n=-3&d=steen&t=7&s=marsmarkt&r=bestaat-niet&w=nergens')).toEqual({ ...DEFAULT_STATE, persons: 8, dinners: 1 });

@@ -104,14 +104,15 @@ export function Switch({ checked, onChange, label, hint }: {
   );
 }
 
-/** Kooktijd, pannen en soort eten van een recept, in één regel. Met `plain` erbij: dit recept kan niet helemaal biologisch. */
-export function RecipeMeta({ minutes, pans, diet, plain }: { minutes: number; pans: number; diet: Diet; plain?: boolean }) {
+/** Kooktijd, pannen, oven en soort eten van een recept, in één regel. Met `plain` erbij: dit recept kan niet helemaal biologisch. */
+export function RecipeMeta({ minutes, pans, diet, oven, plain }: { minutes: number; pans: number; diet: Diet; oven?: boolean; plain?: boolean }) {
   const panText = pans === 0 ? 'geen pan' : pans === 1 ? '1 pan' : `${pans} pannen`;
   return (
     <span class="meta">
       <span class={`meta__diet meta__diet--${diet}`}>{DIET_LABEL[diet]}</span>
       <span>{minutes} min</span>
       <span>{panText}</span>
+      {oven && <span>oven</span>}
       {plain && <span class="meta__plain">niet helemaal biologisch</span>}
     </span>
   );

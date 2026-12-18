@@ -4,9 +4,10 @@
  *   npm run prices                                             prijzen ophalen en wegschrijven
  *   npm run prices -- --local bestand.json --date 2026-12-12   een lokaal bestand gebruiken
  *   npm run prices -- --report ui,prei                         laten zien welke producten gekozen worden
+ *   npm run prices -- --report kast                            hetzelfde voor de hele voorraadkast
  */
 import { writeFile } from 'node:fs/promises';
-import { INGREDIENTS } from '../src/data/ingredients';
+import { INGREDIENTS, PANTRY, PRICED } from '../src/data/ingredients';
 import { STORES } from '../src/data/stores';
 import { findCandidates, shortlist, type Candidate } from '../src/engine/match';
 import { loadCheckjebon, type Source } from './sources/checkjebon';
@@ -33,7 +34,7 @@ async function loadSource(): Promise<Source> {
 
 const { stores: sources, date } = await loadSource();
 const report = argValue('--report');
-const reportIds = report === undefined ? null : report === '' || report === 'all' ? INGREDIENTS.map((i) => i.id) : report.split(',');
+const reportIds = report === undefined ? null : report === '' || report === 'all' ? PRICED.map((i) => i.id) : report === 'kast' ? PANTRY.map((i) => i.id) : report.split(',');
 
 const stores: Record<string, { url: string; items: Record<string, Candidate[]> }> = {};
 for (const meta of STORES) {
@@ -43,7 +44,7 @@ for (const meta of STORES) {
     continue;
   }
   const items: Record<string, Candidate[]> = {};
-  for (const ing of INGREDIENTS) {
+  for (const ing of PRICED) {
     const list = shortlist(ing, findCandidates(ing, src.products, meta.nameFirst));
     if (list.length) items[ing.id] = list;
   }
@@ -52,7 +53,7 @@ for (const meta of STORES) {
 
 if (reportIds) {
   for (const id of reportIds) {
-    const ing = INGREDIENTS.find((i) => i.id === id);
+    const ing = PRICED.find((i) => i.id === id);
     if (!ing) continue;
     console.log(`\n# ${id}`);
     for (const [storeId, store] of Object.entries(stores)) {
@@ -69,10 +70,14 @@ if (reportIds) {
 console.log('\nDekking per winkel (ingrediënten gevonden, waarvan biologisch):');
 let ok = Object.keys(stores).length >= 3;
 for (const [storeId, store] of Object.entries(stores)) {
-  const found = Object.keys(store.items).length;
-  const bio = Object.values(store.items).filter((l) => l.some((c) => c[4] === 1)).length;
+  // De voorraadkast telt apart: een winkel zonder nootmuskaat is nog steeds een winkel waar je de box kunt halen.
+  const found = INGREDIENTS.filter((i) => store.items[i.id]).length;
+  const bio = INGREDIENTS.filter((i) => store.items[i.id]?.some((c) => c[4] === 1)).length;
   const missing = INGREDIENTS.filter((i) => !store.items[i.id]).map((i) => i.id);
+  const noStock = PANTRY.filter((i) => !store.items[i.id]).map((i) => i.id);
+  const stockBio = PANTRY.filter((i) => store.items[i.id]?.some((c) => c[4] === 1)).length;
   console.log(`  ${storeId.padEnd(9)} ${found}/${INGREDIENTS.length}, bio ${bio}${missing.length ? `  mist: ${missing.join(', ')}` : ''}`);
+  console.log(`  ${''.padEnd(9)} voorraadkast ${PANTRY.length - noStock.length}/${PANTRY.length}, bio ${stockBio}${noStock.length ? `  mist: ${noStock.join(', ')}` : ''}`);
   if (REQUIRED.includes(storeId) && found / INGREDIENTS.length < MIN_COVERAGE) ok = false;
 }
 for (const id of REQUIRED) if (!stores[id]) ok = false;

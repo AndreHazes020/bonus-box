@@ -5,7 +5,7 @@
  */
 
 export type Unit = 'g' | 'ml' | 'st';
-export type Aisle = 'groente' | 'houdbaar' | 'zuivel' | 'vlees-vis' | 'diepvries';
+export type Aisle = 'groente' | 'houdbaar' | 'zuivel' | 'vlees-vis' | 'diepvries' | 'voorraad';
 export type Kind = 'groente' | 'peulvrucht' | 'graan' | 'aardappel' | 'zuivel' | 'ei' | 'vlees' | 'vis' | 'overig';
 /** Hoe lang iets goed blijft na aankoop. Bepaalt hoe zwaar een restje telt. */
 export type Keeps = 'dagen' | 'week' | 'lang';
@@ -139,6 +139,10 @@ export const INGREDIENTS: Ingredient[] = [
     core: /^(komkommer|komkommers)$/,
     size: [1, 3], ppu: [0.5, 2.5],
   }, { unit: 'st', count: { one: 'komkommer', many: 'komkommers' }, gPerSt: 350 }),
+  produce('aubergine', 'aubergine', 'week', {
+    core: /^aubergines?$/,
+    size: [1, 3], ppu: [0.4, 2.8],
+  }, { unit: 'st', count: { one: 'aubergine', many: 'aubergines' }, gPerSt: 300 }),
   produce('pompoen', 'pompoen', 'lang', {
     core: /^((oranje|hokkaido|fles|butternut) pompoen|pompoen( oranje| hokkaido| butternut)?|flespompoen|butternut|pompoenblokjes|pompoen blokjes|flespompoen blokjes|stukjes pompoen|pompoen stukjes)$/,
     size: [350, 2000], ppu: [0.8, 9],
@@ -259,6 +263,15 @@ export const INGREDIENTS: Ingredient[] = [
       size: [250, 1000], ppu: [1.5, 8],
     },
   },
+  {
+    id: 'bulgur', name: 'bulgur', unit: 'g', aisle: 'houdbaar', kind: 'graan', keeps: 'lang', wholegrain: true,
+    match: {
+      any: /\bbulgur\b/,
+      not: /\b(hutspot|bowl|kruiden\w*|gekruid\w*|mix|met|quinoa|linzen|groente\w*|tomaat|kip|kalkoen|falafel|pilav|kisir|cups?|pot)\b/,
+      prefer: /\bvolkoren\b/,
+      size: [250, 1000], ppu: [1.2, 9],
+    },
+  },
 
   // Zuivel en eieren
   {
@@ -276,6 +289,16 @@ export const INGREDIENTS: Ingredient[] = [
       any: /\b(feta|witte kaas|salade kaas|saladekaas)\b/,
       not: /\b(olie|olijven|gemarineerde?|kruiden|tomaat|spread|dip|burger|pizza|quiche|pasta|wrap|spinazie|creme|creamy|verkruimeld|plantaardig\w*|vegan|pepers?|gevulde?|tzatziki|borek|flammkuchen|soep|saus|gegrild\w*|blokjes|met|salade(?! kaas)|light|geiten\w*|knoflook|sandwich|maaltijd\w*)\b/,
       junk: false, size: [140, 400], ppu: [5, 22],
+    },
+  },
+  {
+    // Een bol in vocht. Winkels noemen het gewicht met of zonder vocht, dus we tellen per bol.
+    id: 'mozzarella', name: 'mozzarella', unit: 'st', aisle: 'zuivel', kind: 'zuivel', keeps: 'week',
+    count: { one: 'bol mozzarella', many: 'bollen mozzarella' }, gPerSt: 125,
+    match: {
+      any: /\bmozzarella\b/,
+      not: /\b(mini\w*|bolletjes|geraspt\w*|rasp|plakken|pizza|sticks?|buffel\w*|bufala|burrata|light|lactosevrij\w*|gerookt\w*|flatbread|pasta|tomaat|ciliegine|pearls|parels|snack|panini|tosti|vegan|plantaardig\w*|blok|block|cucina|balls|garlic|krokant\w*|gepaneerd\w*)\b/,
+      junk: false, can: [110, 330], ppu: [0.6, 4.5],
     },
   },
   {
@@ -356,24 +379,110 @@ export const INGREDIENTS: Ingredient[] = [
 
 export const INGREDIENT_BY_ID: Record<string, Ingredient> = Object.fromEntries(INGREDIENTS.map((i) => [i.id, i]));
 
-/** Wat we niet meerekenen, omdat de meeste mensen het al in huis hebben. */
-export const PANTRY: Record<string, string> = {
-  olie: 'olijfolie of zonnebloemolie',
-  zout: 'zout en peper',
-  bouillon: 'groentebouillonblokjes',
-  kerrie: 'kerriepoeder',
-  komijn: 'komijn',
-  paprikapoeder: 'paprikapoeder',
-  chili: 'chilipoeder of chilivlokken',
-  italiaans: 'Italiaanse kruiden',
-  mosterd: 'mosterd',
-  azijn: 'azijn',
-  ketjap: 'ketjap of sojasaus',
-  sambal: 'sambal',
-  pindakaas: 'pindakaas',
-  melk: 'een scheut melk',
-  nootmuskaat: 'nootmuskaat',
-  kaneel: 'kaneel',
-  tijm: 'tijm',
-  brood: 'volkorenbrood voor erbij',
-};
+/**
+ * Iets uit de voorraadkast. Dat zit niet in de prijs van de box, want de meeste mensen hebben het
+ * in huis. We rekenen wel uit hoeveel de week ervan vraagt, en wie het mist kan het op de lijst zetten.
+ */
+export interface PantryItem extends Ingredient {
+  /**
+   * Hoe een recept het afmeet: in theelepels (3 theelepels is 1 eetlepel), per stuk,
+   * in gram of naar smaak.
+   */
+  measure: 'tl' | 'st' | 'g' | 'smaak';
+  /** Hoeveel gram of milliliter één theelepel of stuk is. Zo weten we hoeveel van een verpakking je gebruikt. */
+  per: number;
+  /** Bestaat niet biologisch (zout), dus daar zeggen we niets over. */
+  mineral?: boolean;
+}
+
+const stock = (
+  id: string, name: string, unit: Unit, measure: PantryItem['measure'], per: number, rule: Rule,
+  extra: Partial<PantryItem> = {},
+): PantryItem => ({ id, name, unit, aisle: 'voorraad', kind: 'overig', keeps: 'lang', measure, per, match: rule, ...extra });
+
+// Merken en verpakkingswoorden die bij kruiden voor de naam staan.
+const SPICE_BRAND = '(?:(?:verstegen|silvo|euroma|ducros|spices|essential n|strooier|zakje|kruiden|sum en sam|jonnie boer|by) )*';
+/** Een gemalen specerij: de kern van de naam is het kruid zelf, hooguit met een merk ervoor. */
+const spice = (id: string, name: string, words: string, perTl: number, size: [number, number], ppu: [number, number]): PantryItem =>
+  stock(id, name, 'g', 'tl', perTl, { core: new RegExp(`^${SPICE_BRAND}(?:${words})$`), size, ppu });
+
+export const PANTRY: PantryItem[] = [
+  stock('olie', 'olie', 'ml', 'tl', 5, {
+    any: /\b(zonnebloemolie|olijfolie)\b/,
+    not: /\b(spray|bakspray|truffel|knoflook|citroen|basilicum|chili|peper|kruiden|tonijn|sardines?|makreel|ansjovis|olijven|tomaten|in|met|aroma|smaak|mayo\w*|margarine|halvarine|bakken|braden|frituur\w*|toast|crackers?|melba|feta|kaas|mini|linzen)\b/,
+    size: [250, 2000], ppu: [1.2, 25],
+  }),
+  stock('zout', 'zout', 'g', 'smaak', 1, {
+    // Jumbo zet de Engelse naam van Jozo in de lijst.
+    any: /\b(keukenzout|tafelzout|tafel zout|zeezout|jozo zout|jozo salt|jozo iodized salt)\b/,
+    not: /\b(\w*wafels?|sticks|boter|crackers?|molen|grof|grove|vlokken|kruiden\w*|knoflook|karamel|chocola\w*|pindas?|noten|popcorn|bad\w*|scrub|vaatwas\w*|regenereer\w*|dieet|natriumarm|losalt|light|minder|peper|en|toast|crostini|linzenchips|caramel|strooier|tafelstrooier|zeezoutkaramel|pretzels?|zoutjes|pepsels|kruidenzout|selderijzout|uienzout|knoflookzout|gerookt|low|sodium|coarse|pepper|sea|bewust|himalaya|\w*molen|mix)\b/,
+    size: [100, 1100], ppu: [0.3, 8],
+  }, { mineral: true }),
+  stock('peper', 'peper', 'g', 'smaak', 1, {
+    any: /\b(zwarte peper|peper zwart)\b/,
+    not: /\b(crackers?|kaas|worst|salami|noten|steak|korrels?|bolletjes|heel|hele|mix|seizoenen|citroen|gekruid|bolli|filet|makreel|zalm|roomkaas|boursin|pate|met|en|huls|biefstuk|burger)\b/,
+    size: [14, 160], ppu: [8, 140],
+  }),
+  stock('bouillon', 'groentebouillonblokje', 'g', 'st', 10, {
+    any: /\b(groentebouillon|groente bouillon|bouillon groenten?|bouillonblokjes groenten?|bouillontabletten groenten?|tuinkruidenbouillon|bouillon tuinkruiden)\b/,
+    not: /\b(poeder|pot|potje|fond|vloeibaar|minder|zout|pasta|korrels|opkikker|cup|glas|naturel|jelly|met)\b/,
+    size: [55, 260], ppu: [3, 45],
+  }, {
+    piece: { g: 10, one: 'groentebouillonblokje', many: 'groentebouillonblokjes' },
+    count: { one: 'groentebouillonblokje', many: 'groentebouillonblokjes' },
+  }),
+  spice('kerrie', 'kerriepoeder', 'kerrie(?: gemalen| kruidig en mild| mild| madras)?|kerriepoeder', 2.5, [25, 110], [6, 110]),
+  spice('komijn', 'komijn', 'komijn(?: gemalen)?|komijnzaad gemalen|gemalen komijn', 2.5, [20, 60], [15, 130]),
+  spice('paprikapoeder', 'paprikapoeder', '(?:gerookte? )?paprikapoeder(?: mild| gerookt| zoet)*', 2.5, [10, 110], [8, 130]),
+  spice('kaneel', 'kaneel', 'kaneel(?: gemalen)?|kaneelpoeder|gemalen kaneel', 2.5, [8, 60], [10, 160]),
+  spice('italiaans', 'Italiaanse kruiden', 'italiaanse kruiden(?:mix)?(?: vriesdroog)?', 1, [8, 40], [20, 400]),
+  spice('nootmuskaat', 'nootmuskaat', 'nootmuskaat(?: gemalen)?|gemalen nootmuskaat', 2.5, [8, 60], [15, 250]),
+  stock('mosterd', 'mosterd', 'g', 'tl', 5, {
+    any: /\b(mosterd|dijonmosterd)\b/,
+    not: /\b(\w*saus|soep|dressing|mayo\w*|kaas|worst|sla|zaad|zaadjes|augurk\w*|haring|filet|kroket\w*|ham|kip\w*|uien?|spread|dip|piccalilly|kaviaar|honing|dille|vijgen|truffel|bier|whisky|tuinkruiden|estragon|dragon|spek|brood\w*|chips|vinaigrette|ketchup|curry|kerrie|vlees\w*|rollade|schnitzel|burger|salade|poeder|korrels|groente\w*|met|in|en|sticks|noten|pindas?)\b/,
+    junk: false, size: [140, 500], ppu: [2, 16],
+  }),
+  stock('azijn', 'azijn', 'ml', 'tl', 5, {
+    any: /\b(natuurazijn|wijnazijn|appelazijn|appelciderazijn|azijn)\b/,
+    not: /\b(schoonmaak\w*|reiniger|spray|chips|kappertjes|augurk\w*|uitjes|zilveruitjes|ui|balsamico|dragon|kruiden\w*|framboz\w*|sherry|rijst\w*|sushi|in|met|ontkalker|allesreiniger|citroen|lavendel|magic|creme|glaze|haring|rolmops|komkommer|bieten|bietjes|mosselen|vis|vintastic|vinax)\b/,
+    size: [250, 1500], ppu: [0.4, 12],
+  }),
+  stock('sojasaus', 'sojasaus', 'ml', 'tl', 5, {
+    any: /\b(sojasaus|soja saus|ketjap asin|asin ketjap|tamari|shoyu)\b/,
+    not: /\b(mix|boemboe|babi|tempeh|noedels|noodles|sesam|kip\w*|marinade|woksaus|zoet|sweet|chili|knoflook|gember|teriyaki|tofu|tahoe|nasi|bami|sate|ajam|vlees\w*|gehakt\w*|spek\w*|maaltijd\w*|instant|pindas?|rijst\w*|crackers?|nootjes|noten|ei|eieren|voor|met|in)\b/,
+    junk: false, size: [125, 1000], ppu: [1.5, 30],
+  }),
+  stock('sambal', 'sambal', 'g', 'tl', 5, {
+    any: /\bsambal oelek\b/,
+    not: /\b(kaas|smeerkaas|chips|mayo\w*|boemboe|kruidenmix|met|in)\b/,
+    size: [100, 400], ppu: [1.5, 16],
+  }),
+  stock('pindakaas', 'pindakaas', 'g', 'tl', 5, {
+    any: /\bpindakaas\b/,
+    not: /\b(reep|repen|koek\w*|cookies?|chocola\w*|karamel|caramel|kokos|honing|sambal|ijs|wafels?|cups?|light|poeder|eiwit\w*|protein\w*|hazelnoot|toetje|yoghurt|kwark|drink|granola|muesli|kinderen|kids?|voor|m)\b/,
+    junk: false, size: [250, 1000], ppu: [3, 16],
+  }),
+  stock('honing', 'honing', 'g', 'tl', 7, {
+    core: /^(?:(?:melvita|langnese|de traay|traay|zonnatura|imkerij|imker) )*(?:vloeibare )?(?:honing|bloemenhoning|acaciahoning|cremehoning|creme honing)(?: vloeibaar| creme| knijpfles| pot)*$/,
+    size: [225, 1000], ppu: [3.5, 30],
+  }),
+  stock('tomatenpuree', 'tomatenpuree', 'g', 'tl', 5, {
+    any: /\btomatenpuree\b/,
+    not: /\b(knoflook|kruiden|basilicum|ui|pikant\w*|met)\b/,
+    size: [60, 600], ppu: [1.5, 25],
+  }),
+  stock('pitten', 'zonnebloempitten', 'g', 'tl', 3, {
+    core: /^(?:(?:raw food|biofood|damhert|de notenbar|notenbar) )*(?:gepelde )?zonnebloempitten(?: gepeld| ongebrand| ongezouten| naturel)*$/,
+    size: [100, 1000], ppu: [3, 22],
+  }),
+  stock('meel', 'volkorenmeel', 'g', 'g', 1, {
+    any: /\b(volkorenmeel|tarwemeel|speltmeel)\b/,
+    not: /\b(mix|pannenkoek\w*|cake|broodmix|zelfrijzend|patent|bloem|pizza|pasta|crackers?|koek\w*|biscuits?|beschuit|toast|wafels|tortilla|wraps?|brood)\b/,
+    size: [500, 2000], ppu: [0.6, 6],
+  }),
+];
+
+export const PANTRY_BY_ID: Record<string, PantryItem> = Object.fromEntries(PANTRY.map((i) => [i.id, i]));
+
+/** Alles waar we een product bij zoeken: de ingrediënten van de box en de voorraadkast. */
+export const PRICED: Ingredient[] = [...INGREDIENTS, ...PANTRY];
